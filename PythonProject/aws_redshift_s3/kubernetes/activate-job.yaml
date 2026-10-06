@@ -1,0 +1,3 @@
+# Merge-patch a specific reviewed Job; activate quality only after initialization succeeds.
+spec:
+  suspend: false

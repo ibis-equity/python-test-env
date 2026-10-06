@@ -1,0 +1,76 @@
+# Paths assume this project is the GitHub repository root, not a nested directory.
+name: Warehouse CI
+
+on:
+  pull_request:
+    paths:
+      - "**"
+  push:
+    paths:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read  # Offline CI has no need for AWS or registry write credentials.
+
+concurrency:
+  group: warehouse-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true  # Superseded runs on the same ref do not consume more CI capacity.
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python main.py --help
+
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - run: terraform -chdir=infrastructure fmt -check -recursive
+      # Do not access state or resolve new provider selections during a pull-request run.
+      - run: terraform -chdir=infrastructure init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infrastructure validate
+
+  container-and-manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true  # Tests execute the locally built image; CI does not publish it.
+          tags: warehouse-cli:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges warehouse-cli:ci --help
+      - run: docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --entrypoint python warehouse-cli:ci -m unittest discover -s tests -v
+      - run: docker compose config --quiet
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: "v1.32.3"
+      # Rendering verifies composition only; it does not contact cluster admission or AWS APIs.
+      - run: kubectl kustomize kubernetes/base > /dev/null
+      - run: kubectl kustomize kubernetes/overlays/eks > /dev/null

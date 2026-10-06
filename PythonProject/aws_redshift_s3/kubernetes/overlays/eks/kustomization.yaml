@@ -1,0 +1,12 @@
+# Reuse the secure Job base and opt into EKS workload identity through the account patch.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - path: service-account.yaml
+# Replace with the immutable digest emitted by the image-publishing workflow.
+images:
+  - name: warehouse-cli
+    newName: ghcr.io/ibis-equity/python-test-env/warehouse-cli
+    newTag: REPLACE_IMAGE_TAG  # For production replace this with digest: sha256:<published digest>.

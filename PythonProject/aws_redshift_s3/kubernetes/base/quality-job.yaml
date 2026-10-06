@@ -1,0 +1,52 @@
+# Finite quality gate: any violation-only query returning rows fails the container.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: warehouse-quality
+spec:
+  suspend: true  # Activate after bootstrap succeeds; manifest ordering is not a barrier.
+  backoffLimit: 0  # Preserve a failed check for inspection rather than hiding it with retries.
+  activeDeadlineSeconds: 1800  # Remote SQL may outlive a terminated pod.
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: warehouse-ops
+        app.kubernetes.io/component: quality
+    spec:
+      serviceAccountName: warehouse-operator
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001  # Allow temporary writes without root privileges.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cli
+          image: warehouse-cli:local
+          imagePullPolicy: IfNotPresent
+          args: ["query", "/app/sql/quality/checks.sql", "--fail-on-rows"]  # Clean checks return no rows.
+          envFrom:
+            - configMapRef:
+                name: warehouse-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

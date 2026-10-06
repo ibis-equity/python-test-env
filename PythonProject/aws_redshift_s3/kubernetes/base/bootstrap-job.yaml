@@ -1,0 +1,52 @@
+# Bootstrap is an operator action, not an automatically retried application workload.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: warehouse-bootstrap
+spec:
+  suspend: true  # Apply is safe until the operator activates this named Job.
+  backoffLimit: 0  # Partial DDL may have committed; review a failure before rerunning.
+  activeDeadlineSeconds: 3600  # Pod termination does not cancel outstanding Data API statements.
+  ttlSecondsAfterFinished: 86400  # Archive needed logs before completed Job cleanup.
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: warehouse-ops
+        app.kubernetes.io/component: bootstrap
+    spec:
+      serviceAccountName: warehouse-operator
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001  # Make the ephemeral volume writable to the non-root image identity.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cli
+          image: warehouse-cli:local
+          imagePullPolicy: IfNotPresent
+          args: ["bootstrap", "--timeout", "900"]  # Timeout is per SQL statement, not the full bootstrap.
+          envFrom:
+            - configMapRef:
+                name: warehouse-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true  # Only the explicitly mounted temporary volume is writable.
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

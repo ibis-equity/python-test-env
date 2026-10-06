@@ -1,0 +1,9 @@
+# Restricted admission applies to all operator pods placed in this namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: warehouse-ops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted  # Reject pods violating the restricted security profile.
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

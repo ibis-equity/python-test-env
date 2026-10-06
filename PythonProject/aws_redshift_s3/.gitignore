@@ -1,0 +1,16 @@
+# Local environments/caches are machine-specific, not project source.
+.venv/
+.idea/
+__pycache__/
+*.pyc
+.env
+# Samples and private deployment overlays can contain operational or customer information.
+sales.jsonl
+output/
+kubernetes/overlays/local/
+# State/plans/real variables can contain sensitive values; keep only example tfvars and provider locks.
+infrastructure/.terraform/
+infrastructure/*.tfstate*
+infrastructure/*.tfplan
+infrastructure/terraform.tfvars
+infrastructure/*.zip

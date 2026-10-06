@@ -1,0 +1,10 @@
+# Connection locators only: retrieve credentials through IAM/Secrets Manager, not this ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: warehouse-config
+data:
+  AWS_DEFAULT_REGION: us-east-1
+  REDSHIFT_CLUSTER_ID: REPLACE_CLUSTER_ID
+  REDSHIFT_DATABASE: retail
+  REDSHIFT_SECRET_ARN: REPLACE_SECRET_ARN  # ARN is not the secret value; IAM and DB grants still apply.

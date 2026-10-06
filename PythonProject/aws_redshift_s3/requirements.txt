@@ -1,0 +1,3 @@
+# Local CLI/tests require boto3; AWS Lambda supplies its own runtime SDK.
+# This bounded range is not a release lock: use an approved pinned set for reproducible artifacts.
+boto3>=1.35,<2

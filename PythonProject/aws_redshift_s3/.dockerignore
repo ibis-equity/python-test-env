@@ -1,0 +1,14 @@
+# Deny by default so credentials, generated providers, and Terraform state cannot enter build context.
+**
+# Re-include parent directories before their contents so the allowlist works recursively.
+!Dockerfile
+!requirements.txt
+!main.py
+!warehouse/
+!warehouse/*.py
+!lambda/
+!lambda/*.py
+!sql/
+!sql/**
+!tests/
+!tests/*.py

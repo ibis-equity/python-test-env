@@ -1,0 +1,36 @@
+# Local operator containers reuse the CLI image; AWS services are not emulated here.
+services:
+  cli:
+    image: warehouse-cli:local
+    build:
+      context: .
+      target: runtime
+    command: ["--help"]
+    environment:
+      # Connection locators are forwarded, but credentials require an explicit workload identity/mount.
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_PROFILE: ${AWS_PROFILE:-default}
+      REDSHIFT_CLUSTER_ID: ${REDSHIFT_CLUSTER_ID:-}
+      REDSHIFT_DATABASE: ${REDSHIFT_DATABASE:-}
+      REDSHIFT_SECRET_ARN: ${REDSHIFT_SECRET_ARN:-}
+    read_only: true  # Keep accidental writes out of the application image.
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m  # Temporary files remain ephemeral and bounded.
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+
+  tests:
+    image: warehouse-cli:local
+    build:
+      context: .
+      target: runtime
+    profiles: ["test"]  # Avoid launching the test process during ordinary CLI operations.
+    entrypoint: ["python", "-m", "unittest"]
+    command: ["discover", "-s", "tests", "-v"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true

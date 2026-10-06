@@ -1,0 +1,26 @@
+# Example production-baseline inputs; copy to a private tfvars file and review
+# costs, network access, and irreversible retention settings before applying.
+aws_region                 = "us-east-1"
+project                    = "retail-warehouse"
+environment                = "prod"
+vpc_cidr                   = "10.40.0.0/16"
+redshift_node_type         = "ra3.xlplus"
+redshift_node_count        = 2
+redshift_database          = "retail"
+redshift_master_username   = "retail_admin"
+enable_object_lock         = false
+# Opt in only after approval: COMPLIANCE objects cannot be deleted early, even by root.
+object_lock_retention_days = 365
+snapshot_retention_days    = 7
+log_retention_days         = 90
+alarm_email                = ""
+
+# Optional stream landing into the same S3/ELT pipeline:
+enable_kinesis = false
+msk_cluster_arn = ""
+msk_topic = "sales"
+msk_scram_secret_arn = ""
+
+tags = {
+  Owner = "data-platform"
+}
