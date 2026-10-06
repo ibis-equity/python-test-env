@@ -1,9 +1,14 @@
 # Shared KMS key and versioned, private S3 data lake used by ingestion and COPY.
 resource "random_id" "bucket_suffix" {
+  # Persisted in Terraform state: naming is stable across applies while reducing
+  # global S3 name collisions. Recreating state can select a different bucket.
   byte_length = 4
 }
 
 resource "aws_kms_key" "warehouse" {
+  # One customer-managed key protects both cluster storage and S3. Rotation keeps
+  # older ciphertext readable; key deletion/access loss can invalidate backups.
+  # The 30-day deletion window is a recovery opportunity, not backup retention.
   description             = "Encryption key for ${local.name} Redshift storage and S3 data."
   enable_key_rotation     = true
   deletion_window_in_days = 30
@@ -20,6 +25,8 @@ resource "aws_kms_alias" "warehouse" {
 }
 
 data "aws_iam_policy_document" "kms_key" {
+  # In a key policy "*" denotes this key, unlike an IAM identity policy wildcard
+  # over every key. Identity policies must still grant the consuming roles key use.
   # Account-root delegation lets account IAM policies grant key use while service
   # statements below constrain direct Redshift use to this region's service path.
   statement {
@@ -96,6 +103,8 @@ resource "aws_s3_bucket" "data" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "data" {
+  # Disable object ACL authorization so bucket ownership/policies govern access,
+  # including uploads from producers. Producers must not rely on public ACLs.
   bucket = aws_s3_bucket.data.id
 
   rule {
@@ -112,6 +121,8 @@ resource "aws_s3_bucket_public_access_block" "data" {
 }
 
 resource "aws_s3_bucket_versioning" "data" {
+  # The dispatcher requires VersionId to identify exact input bytes after a key
+  # overwrite. Versioning retains old bytes but does not prohibit new versions.
   bucket = aws_s3_bucket.data.id
 
   versioning_configuration {
@@ -120,6 +131,9 @@ resource "aws_s3_bucket_versioning" "data" {
 }
 
 resource "aws_s3_bucket_object_lock_configuration" "data" {
+  # Opt-in protection applies bucket-wide to new versions, including snapshots
+  # and manifests. Changing this setting cannot shorten protected versions'
+  # existing compliance retention; review legal and decommission costs first.
   count  = var.enable_object_lock ? 1 : 0
   bucket = aws_s3_bucket.data.id
 
@@ -167,6 +181,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
 }
 
 data "aws_iam_policy_document" "data_bucket" {
+  # Explicit Deny wins over IAM Allow. The incoming deletion guard is separate
+  # from Object Lock and must be reviewed before decommission or lifecycle changes.
   statement {
     sid    = "DenyInsecureTransport"
     effect = "Deny"
@@ -187,7 +203,9 @@ data "aws_iam_policy_document" "data_bucket" {
   }
 
   statement {
-    sid    = "ProtectIncomingVersionsFromDeletion"
+    sid = "ProtectIncomingVersionsFromDeletion"
+    # This does not prevent PutObject/new versions, or protect snapshot/manifest
+    # overwrites. Reserve internal prefixes for trusted runtime roles.
     effect = "Deny"
 
     principals {

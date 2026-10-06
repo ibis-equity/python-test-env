@@ -1,5 +1,7 @@
 # A Standard workflow submits one load, polls its Redshift statement, and ends
 # explicitly on success or a terminal Redshift failure.
+# Neither the workflow deadline nor a Lambda timeout automatically cancels an
+# already-submitted Data API statement; inspect/cancel remote SQL before replay.
 resource "aws_cloudwatch_log_group" "state_machine" {
   name              = "/aws/vendedlogs/states/${local.name}-sales-load"
   retention_in_days = var.log_retention_days
@@ -8,6 +10,8 @@ resource "aws_cloudwatch_log_group" "state_machine" {
 }
 
 locals {
+  # Retry invocation-service faults only. Validation errors and boto3 ClientError
+  # exceptions raised inside worker code are not matched by this list.
   lambda_transient_errors = [
     "Lambda.ServiceException",
     "Lambda.AWSLambdaException",
@@ -28,14 +32,18 @@ locals {
           FunctionName = aws_lambda_function.worker.arn
           Payload = {
             action   = "submit"
-            "load.$" = "$"
+            "load.$" = "$" # ".$" evaluates a JSONPath; plain keys would send literal strings.
           }
         }
         ResultSelector = {
+          # Optimized Lambda integration wraps the function result in Payload.
+          # Retain only the statement ID while preserving original load input.
           "statement_id.$" = "$.Payload.statement_id"
         }
         ResultPath = "$.submission"
         Retry = [{
+          # Exponential full jitter avoids synchronized retry bursts; submission
+          # retries reuse the worker's deterministic Data API client token.
           ErrorEquals     = local.lambda_transient_errors
           IntervalSeconds = 2
           BackoffRate     = 2
@@ -47,6 +55,8 @@ locals {
       }
       WaitBeforePolling = {
         # Poll at a bounded cadence instead of continuously invoking the worker.
+        # One-minute cadence limits API cost/history growth but delays detection,
+        # not commit: data may become visible before the next successful poll.
         Type    = "Wait"
         Seconds = 60
         Next    = "Poll"
@@ -96,6 +106,8 @@ locals {
         Default = "WaitBeforePolling"
       }
       CaptureFailure = {
+        # Replace the wrapper with the error string so Fail.CausePath exposes
+        # Redshift's reason instead of claiming a success-shaped default.
         Type = "Pass"
         Parameters = {
           "error.$" = "$.poll.Payload.error"
@@ -122,6 +134,8 @@ resource "aws_sfn_state_machine" "sales_load" {
   definition = jsonencode(local.state_machine_definition)
 
   logging_configuration {
+    # Disable execution payloads to avoid logging source data. Error messages and
+    # identifiers still require controlled log access; console history is separate.
     log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
     include_execution_data = false
     level                  = "ERROR"

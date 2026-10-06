@@ -1,5 +1,7 @@
-# Optional Kinesis and/or existing MSK landing paths feed the same immutable S3
-# snapshots and downstream sales-load workflow as queued file ingestion.
+# Optional Kinesis and/or existing MSK landing paths write versioned input batches
+# for the same downstream sales-load workflow as queued file ingestion.
+# This is S3 micro-batching, not native Redshift streaming materialized views.
+# With both inputs disabled all counted resources below are omitted.
 variable "enable_kinesis" {
   description = "Provision an on-demand Kinesis sales stream and its landing consumer."
   type        = bool
@@ -7,6 +9,9 @@ variable "enable_kinesis" {
 }
 
 variable "msk_cluster_arn" {
+  # An existing same-account/region provisioned cluster/topic is required.
+  # This stack does not create brokers, configure their security groups, or
+  # grant topic ACLs; those prerequisites belong to the cluster's owner.
   description = "Optional existing provisioned Amazon MSK cluster ARN; broker network access must be configured."
   type        = string
   default     = ""
@@ -17,6 +22,8 @@ variable "msk_cluster_arn" {
 }
 
 variable "msk_topic" {
+  # Topic names are also interpolated into IAM resource ARNs. Rejecting wildcard
+  # characters prevents a topic setting from widening broker authorization.
   description = "Existing MSK topic containing sales JSON snapshot values."
   type        = string
   default     = "sales"
@@ -27,6 +34,8 @@ variable "msk_topic" {
 }
 
 variable "msk_scram_secret_arn" {
+  # Empty selects IAM auth. SCRAM requires an associated AmazonMSK_ secret and
+  # broker ACLs, with permission on its customer-managed encryption key.
   description = "Optional Secrets Manager SCRAM credential for the existing MSK cluster; otherwise IAM auth is used."
   type        = string
   default     = ""
@@ -37,6 +46,8 @@ locals {
 }
 
 resource "aws_kinesis_stream" "sales" {
+  # Seven-day retention is the recovery window for discarded record metadata.
+  # On-demand scales service capacity, not the downstream serialized warehouse writer.
   count = var.enable_kinesis ? 1 : 0
 
   name             = "${local.name}-sales"
@@ -51,12 +62,16 @@ resource "aws_kinesis_stream" "sales" {
 }
 
 data "aws_kms_key" "kinesis" {
+  # Resolve after stream creation so a first-use AWS-managed key exists before
+  # building the consumer's decrypt permission.
   count      = var.enable_kinesis ? 1 : 0
   key_id     = "alias/aws/kinesis"
   depends_on = [aws_kinesis_stream.sales]
 }
 
 data "aws_secretsmanager_secret" "msk_scram" {
+  # Read secret metadata, not username/password into state. The execution role
+  # retrieves credentials at runtime; the secret must already be configured for MSK.
   count = var.msk_cluster_arn != "" && var.msk_scram_secret_arn != "" ? 1 : 0
   arn   = var.msk_scram_secret_arn
 }
@@ -67,6 +82,9 @@ data "aws_kms_key" "msk_scram" {
 }
 
 resource "aws_sqs_queue" "stream_failures" {
+  # Kinesis discard destination contains failure/sequence metadata, not original
+  # sales bytes. Fourteen-day queue retention does not extend seven-day stream
+  # retention: operators must recover source records before they expire.
   count = var.enable_kinesis ? 1 : 0
 
   name                      = "${local.name}-kinesis-failures"
@@ -91,6 +109,10 @@ resource "aws_iam_role_policy_attachment" "stream_logs" {
 }
 
 resource "aws_iam_role_policy" "stream_ingest" {
+  # One shared landing role is created for either input. Common permissions
+  # allow both stream landing prefixes; concat adds only enabled-source actions.
+  # No Data API/admin-secret permission is granted; optional SCRAM adds access
+  # only to its selected broker-authentication secret.
   count = local.enable_streaming ? 1 : 0
 
   name = "${local.name}-stream-access"
@@ -99,13 +121,17 @@ resource "aws_iam_role_policy" "stream_ingest" {
     Version = "2012-10-17"
     Statement = concat([
       {
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:GetObject"]
+        Effect = "Allow"
+        Action = ["s3:PutObject", "s3:GetObject"]
+        # PutObject uses IfNoneMatch to preserve retry identity; GetObject allows
+        # HEAD verification of existing hash metadata. Neither grants deletion.
         Resource = ["${aws_s3_bucket.data.arn}/incoming/sales/kinesis/*", "${aws_s3_bucket.data.arn}/incoming/sales/kafka/*"]
       },
       {
-        Effect   = "Allow"
-        Action   = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Effect = "Allow"
+        Action = ["kms:GenerateDataKey", "kms:Decrypt"]
+        # Unlike worker/COPY policies, this constrains service/key but not the
+        # S3 encryption-context prefix. The S3 IAM statement limits object paths.
         Resource = aws_kms_key.warehouse.arn
         Condition = {
           StringEquals = { "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com" }
@@ -145,8 +171,10 @@ resource "aws_iam_role_policy" "stream_ingest" {
         Resource = var.msk_cluster_arn
       },
       {
-        Effect   = "Allow"
-        Action   = ["kafka-cluster:DescribeTopic", "kafka-cluster:ReadData"]
+        Effect = "Allow"
+        Action = ["kafka-cluster:DescribeTopic", "kafka-cluster:ReadData"]
+        # MSK topic/group ARN forms retain the cluster name and UUID, then append
+        # the topic/group. Cluster control APIs and broker data-plane APIs differ.
         Resource = "${replace(var.msk_cluster_arn, ":cluster/", ":topic/")}/${var.msk_topic}"
       },
       {
@@ -178,6 +206,9 @@ resource "aws_cloudwatch_log_group" "stream_ingest" {
 }
 
 resource "aws_lambda_function" "stream_ingest" {
+  # Reuse the handler archive but select stream_ingest.handler. No vpc_config:
+  # the function writes S3 through Lambda-managed networking; the MSK poller
+  # separately creates interfaces in the existing broker VPC.
   count = local.enable_streaming ? 1 : 0
 
   function_name    = "${local.name}-stream-ingest"
@@ -192,6 +223,8 @@ resource "aws_lambda_function" "stream_ingest" {
     variables = { DATA_BUCKET = aws_s3_bucket.data.bucket }
   }
   depends_on = [
+    # Land only after versioning/encryption and notifications are ready, so a
+    # successful object write can enter the downstream pipeline with a VersionId.
     aws_iam_role_policy.stream_ingest,
     aws_iam_role_policy_attachment.stream_logs,
     aws_cloudwatch_log_group.stream_ingest,
@@ -207,15 +240,20 @@ resource "aws_lambda_event_source_mapping" "kinesis_sales" {
 
   # Event-source retries are at-least-once and may redeliver records; the landing
   # handler and consumers must tolerate duplicates.
-  event_source_arn                   = aws_kinesis_stream.sales[0].arn
-  function_name                      = aws_lambda_function.stream_ingest[0].arn
-  starting_position                  = "TRIM_HORIZON"
+  event_source_arn  = aws_kinesis_stream.sales[0].arn
+  function_name     = aws_lambda_function.stream_ingest[0].arn
+  starting_position = "TRIM_HORIZON"
+  # Up to 500 records/30s are buffered, subject to Lambda payload limits.
+  # Whole-batch validation precedes any S3 write; bisection isolates poison rows
+  # but changes batch boundaries, so downstream duplicates remain possible.
   batch_size                         = 500
   maximum_batching_window_in_seconds = 30
   maximum_retry_attempts             = 10
   maximum_record_age_in_seconds      = 86400
   bisect_batch_on_function_error     = true
   destination_config {
+    # Retry exhaustion or record-age expiration discards records to this metadata
+    # destination; watch DestinationDeliveryFailures as well as its queue depth.
     on_failure {
       destination_arn = aws_sqs_queue.stream_failures[0].arn
     }
@@ -234,9 +272,13 @@ resource "aws_lambda_event_source_mapping" "msk_sales" {
   batch_size                         = 500
   maximum_batching_window_in_seconds = 30
   amazon_managed_kafka_event_source_config {
+    # A reused group resumes committed offsets; TRIM_HORIZON applies only when
+    # the group has no committed position. Changing group identity can replay data.
     consumer_group_id = "${local.name}-sales"
   }
   dynamic "source_access_configuration" {
+    # Emit no SCRAM block for IAM auth. This mapping configures no poison-record
+    # cutoff or failure destination; persistent failures can stall partitions.
     for_each = var.msk_scram_secret_arn == "" ? [] : [var.msk_scram_secret_arn]
     content {
       type = "SASL_SCRAM_512_AUTH"
@@ -256,13 +298,15 @@ resource "aws_cloudwatch_metric_alarm" "stream_errors" {
   evaluation_periods  = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  # Missing datapoints mean the optional stream is idle, not in an error state.
+  # Treat missing data as idle; silence alone cannot prove the consumer is healthy.
   treat_missing_data = "notBreaching"
   dimensions         = { FunctionName = aws_lambda_function.stream_ingest[0].function_name }
   alarm_actions      = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "kinesis_age" {
+  # IteratorAge is milliseconds: 300000 means five minutes behind source records.
+  # It measures landing-consumer lag, not when Redshift commits the resulting file.
   count = var.enable_kinesis ? 1 : 0
 
   alarm_name          = "${local.name}-kinesis-iterator-age"
@@ -311,6 +355,8 @@ resource "aws_cloudwatch_metric_alarm" "stream_destination_errors" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "kafka_lag" {
+  # OffsetLag is a record-offset distance, not elapsed milliseconds. 10000 over
+  # two periods needs tuning for traffic rate and cannot stand in for a time SLA.
   count = var.msk_cluster_arn != "" ? 1 : 0
 
   alarm_name          = "${local.name}-kafka-offset-lag"
@@ -327,6 +373,7 @@ resource "aws_cloudwatch_metric_alarm" "kafka_lag" {
 }
 
 output "kinesis_stream_name" {
+  # Null outputs are absent from ordinary terraform output when the path is disabled.
   value = var.enable_kinesis ? aws_kinesis_stream.sales[0].name : null
 }
 

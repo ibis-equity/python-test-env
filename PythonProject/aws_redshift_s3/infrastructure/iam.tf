@@ -1,5 +1,7 @@
 # Separate service roles keep ingestion, orchestration, Redshift COPY, and loading
 # permissions scoped to the actions and data paths each component needs.
+# Trust policies select who assumes a role; permissions policies select what
+# that role can do. Neither replaces the SQL privileges of the secret's DB user.
 data "aws_iam_policy_document" "lambda_assume_role" {
   statement {
     effect  = "Allow"
@@ -13,6 +15,9 @@ data "aws_iam_policy_document" "lambda_assume_role" {
 }
 
 data "aws_iam_policy_document" "state_machine_assume_role" {
+  # Account and workflow ARN conditions limit cross-service confused-deputy use.
+  # The literal expected name avoids depending on the state machine resource
+  # from its own execution-role trust policy, which would create a graph cycle.
   statement {
     effect  = "Allow"
     actions = ["sts:AssumeRole"]
@@ -55,6 +60,8 @@ resource "aws_iam_role" "state_machine" {
 }
 
 resource "aws_iam_role" "copy" {
+  # Redshift assumes this role for COPY. It is not the Lambda execution role
+  # and has no permission to retrieve the administrator database secret.
   name               = "${local.name}-redshift-copy"
   assume_role_policy = data.aws_iam_policy_document.redshift_assume_role.json
   tags               = local.common_tags
@@ -73,6 +80,8 @@ data "aws_iam_policy_document" "redshift_assume_role" {
 }
 
 resource "aws_iam_role_policy_attachment" "dispatcher_basic" {
+  # AWS's managed basic policy grants log creation/writes. Log groups are created
+  # explicitly in compute.tf so retention does not default to indefinite.
   role       = aws_iam_role.dispatcher.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
@@ -83,6 +92,8 @@ resource "aws_iam_role_policy_attachment" "worker_basic" {
 }
 
 resource "aws_iam_role_policy" "dispatcher" {
+  # Only workflow start and queue delivery are allowed: no Data API or secret
+  # permission. Lambda's poller deletes accepted SQS messages using this role.
   name = "${local.name}-dispatcher-access"
   role = aws_iam_role.dispatcher.id
 
@@ -141,13 +152,17 @@ resource "aws_iam_role_policy" "worker" {
         Resource = "*"
       },
       {
-        Sid      = "ReadManagedClusterSecret"
+        Sid = "ReadManagedClusterSecret"
+        # Secret ARN scoping does not make the DB identity least-privilege:
+        # this initial secret authenticates as the managed cluster administrator.
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
         Resource = aws_redshift_cluster.warehouse.master_password_secret_arn
       },
       {
-        Sid      = "ReadVersionedIncomingObjects"
+        Sid = "ReadVersionedIncomingObjects"
+        # VersionId reads (including version-specific HEAD/CopySource) require
+        # GetObjectVersion; the worker does not load a producer key's latest version.
         Effect   = "Allow"
         Action   = ["s3:GetObjectVersion"]
         Resource = "${aws_s3_bucket.data.arn}/incoming/sales/*"
@@ -203,6 +218,9 @@ resource "aws_iam_role_policy" "worker" {
 }
 
 resource "aws_iam_role_policy" "state_machine" {
+  # Orchestration can invoke the worker but cannot execute SQL directly.
+  # Log-delivery control APIs below require broad scope; payload logging is
+  # disabled in workflow.tf, though service error messages can still enter logs.
   name = "${local.name}-invoke-worker"
   role = aws_iam_role.state_machine.id
 
@@ -238,6 +256,8 @@ resource "aws_iam_role_policy" "state_machine" {
 }
 
 resource "aws_iam_role_policy" "copy" {
+  # COPY reads only completed snapshot/manifest paths. ListBucket takes a bucket
+  # ARN and prefix condition; GetObject takes object ARNs. Do not interchange them.
   name = "${local.name}-copy-snapshots"
   role = aws_iam_role.copy.id
 

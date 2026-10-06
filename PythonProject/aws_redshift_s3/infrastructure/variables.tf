@@ -1,4 +1,6 @@
 # Deployment inputs and guardrails for the private production-baseline warehouse.
+# Use ignored terraform.tfvars for real values. Validation catches naming/shape
+# mistakes, not account permissions, service availability, or capacity suitability.
 variable "aws_region" {
   description = "AWS region for the private warehouse and its service endpoints."
   type        = string
@@ -6,6 +8,8 @@ variable "aws_region" {
 }
 
 variable "project" {
+  # Together with environment this names IAM roles, cluster, functions and queues.
+  # Renaming a deployed environment can require replacements; always inspect the plan.
   description = "Short lowercase prefix used in resource names."
   type        = string
   default     = "retail-warehouse"
@@ -17,6 +21,8 @@ variable "project" {
 }
 
 variable "environment" {
+  # A label does not isolate state/accounts. Maintain separate backends and
+  # preferably accounts for dev/prod instead of changing labels in shared state.
   description = "Deployment environment; the default is a production baseline."
   type        = string
   default     = "prod"
@@ -28,6 +34,8 @@ variable "environment" {
 }
 
 variable "vpc_cidr" {
+  # Eight extra subnet bits in network.tf produce /24-/26 subnets. Account for
+  # endpoint/Lambda ENIs and future peering before selecting nonoverlapping space.
   description = "Private VPC address space. Two /24 to /26 private subnets are derived from it."
   type        = string
   default     = "10.40.0.0/16"
@@ -39,6 +47,8 @@ variable "vpc_cidr" {
 }
 
 variable "redshift_node_type" {
+  # RA3 allows managed storage to grow separately from compute; the default
+  # node type is a starting point, not a measured throughput recommendation.
   description = "RA3 node type for the provisioned Redshift cluster."
   type        = string
   default     = "ra3.xlplus"
@@ -83,6 +93,8 @@ variable "redshift_master_username" {
 }
 
 variable "enable_object_lock" {
+  # False avoids irreversible compliance commitments in development. Enabling
+  # retention protects versions bucket-wide and can prevent timely decommission.
   description = "Opt in to irreversible S3 Object Lock and bucket-wide compliance retention."
   type        = bool
   default     = false
@@ -100,6 +112,8 @@ variable "object_lock_retention_days" {
 }
 
 variable "snapshot_retention_days" {
+  # This governs automated cluster snapshots, not S3 input or final-snapshot
+  # retention. RPO/RTO require restore exercises and business-specific settings.
   description = "Automated Redshift snapshot retention in days."
   type        = number
   default     = 7
@@ -111,6 +125,8 @@ variable "snapshot_retention_days" {
 }
 
 variable "log_retention_days" {
+  # Applied to explicitly managed Lambda, workflow and Redshift log groups.
+  # Supported day values are CloudWatch's discrete options, not arbitrary integers.
   description = "Retention for Redshift and Step Functions CloudWatch logs."
   type        = number
   default     = 90
@@ -122,6 +138,8 @@ variable "log_retention_days" {
 }
 
 variable "alarm_email" {
+  # Empty means alarms exist with no notification actions; an email subscription
+  # additionally requires the recipient's confirmation outside Terraform.
   description = "Optional email subscription for operational alarms; the recipient must confirm it."
   type        = string
   default     = ""

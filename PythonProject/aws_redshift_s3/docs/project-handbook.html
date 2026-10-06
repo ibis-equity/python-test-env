@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Redshift + S3 Retail Warehouse &mdash; Project Handbook</title>
+<meta name="description" content="Granular, self-contained handbook for the Amazon Redshift and S3 retail sales warehouse reference project: architecture, data model, ELT, infrastructure, operations, tests and recovery.">
+<style>
+:root{--bg:#fff;--fg:#1b1f24;--muted:#4b5563;--line:#cfd6de;--accent:#0b5cad;--soft:#f3f6fa;--code:#f5f7f9;--warn:#fff3dc;--warnb:#a85a00;--ok:#e6f4ea;--okb:#17692f;--sug:#e8f0fe;--sugb:#1a56b0;--hyp:#efe9fa;--hypb:#5b3aa0;--ext:#eef0f2;--extb:#3d4652;--svgfill:#eef4fb;--svgstroke:#2c5d94;--svgalt:#fdf3e1;--svgaltstroke:#a85a00;--svggreen:#e6f4ea;--svggreenstroke:#17692f;--svgtext:#1b1f24}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e6e9ed;--muted:#aab3be;--line:#38414b;--accent:#7db6f5;--soft:#1c222a;--code:#1a2027;--warn:#3a2c10;--warnb:#f0b25a;--ok:#12301c;--okb:#6fd18a;--sug:#162a47;--sugb:#8bb8f5;--hyp:#2a2142;--hypb:#c0a8f2;--ext:#242b33;--extb:#c3ccd6;--svgfill:#1c2a3b;--svgstroke:#7db6f5;--svgalt:#3a2c10;--svgaltstroke:#f0b25a;--svggreen:#12301c;--svggreenstroke:#6fd18a;--svgtext:#e6e9ed}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:.5rem 1rem;z-index:10}
+.skip:focus{left:0}
+header.top{padding:1.5rem 1.25rem;border-bottom:1px solid var(--line);background:var(--soft)}
+header.top h1{margin:0 0 .25rem;font-size:1.9rem;line-height:1.2}
+header.top p{margin:.25rem 0;color:var(--muted);max-width:60rem}
+.layout{display:grid;grid-template-columns:19rem minmax(0,1fr);gap:0;max-width:96rem;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:1rem 1rem 2rem;border-right:1px solid var(--line);font-size:.9rem}
+nav.toc h2{font-size:1rem;margin:.2rem 0 .6rem}
+nav.toc ol,nav.toc ul{margin:0;padding-left:1.1rem}
+nav.toc>ol{padding-left:0;list-style:none}
+nav.toc li{margin:.15rem 0}
+nav.toc ul{list-style:circle;color:var(--muted)}
+main{padding:1rem 1.5rem 4rem;min-width:0;max-width:62rem}
+section{margin:2.5rem 0}
+h2{font-size:1.6rem;border-bottom:2px solid var(--line);padding-bottom:.3rem;margin-top:0;scroll-margin-top:1rem}
+h3{font-size:1.2rem;margin:1.8rem 0 .4rem;scroll-margin-top:1rem}
+h4{font-size:1rem;margin:1.2rem 0 .3rem}
+p,li{max-width:70ch}
+td p,td li{max-width:none}
+code{font:.88em/1.4 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;background:var(--code);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;overflow:auto;line-height:1.45;max-width:100%}
+pre code{background:none;padding:0;overflow-wrap:normal;white-space:pre;font-size:.84rem}
+.src{font-size:.82rem;color:var(--muted);margin:-.5rem 0 1rem}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92rem}
+.tw{overflow-x:auto;margin:1rem 0}
+.tw table{margin:0;min-width:34rem}
+caption{caption-side:top;text-align:left;font-weight:600;padding:.3rem 0;color:var(--fg)}
+th,td{border:1px solid var(--line);padding:.4rem .6rem;vertical-align:top;text-align:left}
+thead th{background:var(--soft)}
+tbody th{background:var(--soft);font-weight:600}
+td code,th code{white-space:normal}
+.note,.warn,.ok{border-left:5px solid;padding:.6rem 1rem;margin:1rem 0;border-radius:0 6px 6px 0}
+.note{background:var(--sug);border-color:var(--sugb)}
+.warn{background:var(--warn);border-color:var(--warnb)}
+.ok{background:var(--ok);border-color:var(--okb)}
+.note>:first-child,.warn>:first-child,.ok>:first-child{margin-top:0}
+.note>:last-child,.warn>:last-child,.ok>:last-child{margin-bottom:0}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:.05rem .45rem;border-radius:999px;border:1px solid;vertical-align:middle;white-space:nowrap}
+.impl{background:var(--ok);color:var(--okb);border-color:var(--okb)}
+.sug{background:var(--sug);color:var(--sugb);border-color:var(--sugb)}
+.hyp{background:var(--hyp);color:var(--hypb);border-color:var(--hypb)}
+.ext{background:var(--ext);color:var(--extb);border-color:var(--extb)}
+figure{margin:1.5rem 0;padding:0}
+figcaption{font-size:.88rem;color:var(--muted);margin-top:.3rem}
+svg{max-width:100%;height:auto;display:block}
+svg text{fill:var(--svgtext);font:13px system-ui,"Segoe UI",Arial,sans-serif}
+svg .t{font-weight:700}
+svg .s{font-size:11px}
+svg .box{fill:var(--svgfill);stroke:var(--svgstroke);stroke-width:1.5}
+svg .alt{fill:var(--svgalt);stroke:var(--svgaltstroke);stroke-width:1.5}
+svg .grn{fill:var(--svggreen);stroke:var(--svggreenstroke);stroke-width:1.5}
+svg .lane{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 4}
+svg .arr{stroke:var(--svgtext);stroke-width:1.6;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg marker path{fill:var(--svgtext)}
+dl dt{font-weight:700;margin-top:.8rem}
+dl dd{margin:.1rem 0 .3rem 1.2rem;max-width:68ch}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;margin:1rem 0}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:.5rem .7rem;background:var(--soft)}
+.kv b{display:block;font-size:1.4rem;line-height:1.2}
+.kv span{font-size:.82rem;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:1rem 1.5rem;color:var(--muted);font-size:.85rem}
+@media (max-width:62rem){.layout{display:block}nav.toc{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:1rem}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+:root{--bg:#fff;--fg:#000;--muted:#333;--line:#999;--accent:#000;--soft:#f2f2f2;--code:#f2f2f2;--warn:#fff;--ok:#fff;--sug:#fff;--hyp:#fff;--ext:#fff;--svgfill:#fff;--svgalt:#fff;--svggreen:#fff;--svgstroke:#000;--svgaltstroke:#000;--svggreenstroke:#000;--svgtext:#000;--warnb:#000;--okb:#000;--sugb:#000;--hypb:#000;--extb:#000}
+body{font-size:10.5pt}
+nav.toc,.skip{display:none}
+.layout{display:block}
+main{max-width:none;padding:0}
+a{text-decoration:none;color:#000}
+pre{white-space:pre-wrap;overflow:visible}
+pre code{white-space:pre-wrap}
+.tw{overflow:visible}
+.tw table{min-width:0}
+h2,h3,caption{break-after:avoid}
+figure,table,pre,tr{break-inside:avoid}
+header.top{background:#fff}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+<h1>Amazon Redshift + S3 Retail Warehouse &mdash; Project Handbook</h1>
+<p>A granular, offline-readable explanation of every owned file in <code>aws_redshift_s3</code>: what it does, why it is shaped that way, what it deliberately does not do, and how to operate it. Written from the project sources as inspected on 2026-10-06.</p>
+<p><span class="tag impl">Implemented</span> = present in the repository files. <span class="tag sug">Suggested</span> = an operator action this handbook recommends but the repository does not automate. <span class="tag hyp">Hypothetical</span> = an extension idea with no implementation. <span class="tag ext">AWS behavior</span> = a documented service characteristic the project relies on but does not control.</p>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="Handbook contents">
+<h2>Contents</h2>
+<ol>
+<li><a href="#overview-h">1. Executive summary, scope and non-goals</a>
+<ul>
+<li><a href="#goals">1.1 Goals</a></li>
+<li><a href="#non-goals">1.2 Non-goals and exclusions</a></li>
+<li><a href="#reading">1.3 How to read this handbook</a></li>
+</ul>
+</li>
+<li><a href="#architecture-h">2. Architecture end to end</a>
+<ul>
+<li><a href="#design-principles">2.1 Design principles visible in the code</a></li>
+</ul>
+</li>
+<li><a href="#boundaries-h">3. Identity, transaction, acknowledgement and retry boundaries</a>
+<ul>
+<li><a href="#identity">3.1 Batch identity</a></li>
+<li><a href="#retry-matrix">3.2 Retry and duplicate matrix</a></li>
+</ul>
+</li>
+<li><a href="#workflow-h">4. The Step Functions workflow: actual parameters</a>
+<ul>
+<li><a href="#workflow-input">4.1 Execution input</a></li>
+</ul>
+</li>
+<li><a href="#input-contract-h">5. The input contract: files, fields and rules</a>
+<ul>
+<li><a href="#file-rules">5.1 File-level rules</a></li>
+<li><a href="#fields">5.2 The 13 fields</a></li>
+<li><a href="#sample-data">5.3 The sample generator</a></li>
+</ul>
+</li>
+<li><a href="#lambdas-h">6. Lambda handlers in detail</a>
+<ul>
+<li><a href="#dispatcher-code">6.1 lambda/dispatcher.py</a></li>
+<li><a href="#worker-code">6.2 lambda/worker.py</a></li>
+</ul>
+</li>
+<li><a href="#streaming-h">7. Kinesis and existing MSK micro-batch ingestion</a>
+<ul>
+<li><a href="#stream-decode">7.1 Decoding and canonical identities</a></li>
+<li><a href="#stream-conditional">7.2 Conditional write and checksum</a></li>
+<li><a href="#stream-limits">7.3 Exact limitations</a></li>
+</ul>
+</li>
+<li><a href="#data-model-h">8. The warehouse data model</a>
+<ul>
+<li><a href="#tables">8.1 Tables and columns</a></li>
+</ul>
+</li>
+<li><a href="#elt-h">9. The ELT procedure: conflicts, deduplication and newer versions</a>
+<ul>
+<li><a href="#elt-steps">9.1 Ordered steps</a></li>
+<li><a href="#elt-dedup">9.2 Deduplication and &ldquo;latest snapshot&rdquo; selection</a></li>
+<li><a href="#elt-example">9.3 Worked example</a></li>
+<li><a href="#type1">9.4 Type 1 dimension handling</a></li>
+<li><a href="#ledger">9.5 Ledger semantics (etl.load_history)</a></li>
+</ul>
+</li>
+<li><a href="#reporting-h">10. Reporting views, analytical SQL and pitfalls</a>
+<ul>
+<li><a href="#sql-examples">10.1 Analytical SQL examples Suggested</a></li>
+<li><a href="#report-pitfalls">10.2 Pitfalls</a></li>
+</ul>
+</li>
+<li><a href="#physical-h">11. Physical design: distribution, sort keys, compression and WLM</a>
+<ul>
+<li><a href="#compression">11.1 Compression</a></li>
+<li><a href="#wlm">11.2 Workload management (actual order)</a></li>
+<li><a href="#perf-sql">11.3 Performance SQL files</a></li>
+</ul>
+</li>
+<li><a href="#access-h">12. Database roles and the managed-admin caveat</a>
+</li>
+<li><a href="#terraform-h">13. Terraform: resource ownership, variables and outputs</a>
+<ul>
+<li><a href="#variables">13.1 Variables (exact defaults and guards)</a></li>
+<li><a href="#outputs">13.2 Outputs</a></li>
+</ul>
+</li>
+<li><a href="#network-h">14. Network: private, two Availability Zones, no HA claim</a>
+</li>
+<li><a href="#iam-h">15. KMS, IAM and isolation</a>
+<ul>
+<li><a href="#kms">15.1 Encryption keys</a></li>
+<li><a href="#roles">15.2 IAM roles</a></li>
+<li><a href="#bucket-policy">15.3 Bucket policy</a></li>
+<li><a href="#isolation">15.4 Isolation summary</a></li>
+</ul>
+</li>
+<li><a href="#alarms-h">16. Alarms, retention, cost and Object Lock</a>
+<ul>
+<li><a href="#alarm-table">16.1 Alarms</a></li>
+<li><a href="#retention">16.2 Retention and lifecycle</a></li>
+<li><a href="#object-lock">16.3 Object Lock and prevent_destroy</a></li>
+<li><a href="#cost">16.4 Cost drivers</a></li>
+</ul>
+</li>
+<li><a href="#cli-h">17. The operator CLI (main.py and warehouse/)</a>
+<ul>
+<li><a href="#cli-semantics">17.1 Timeouts, failures and exit status</a></li>
+<li><a href="#sqlsplit">17.2 SQL splitting (warehouse/sql.py)</a></li>
+</ul>
+</li>
+<li><a href="#windows-h">18. End-to-end Windows PowerShell guide</a>
+<ul>
+<li><a href="#win-1">18.1 1. Python environment</a></li>
+<li><a href="#win-2">18.2 2. Credentials and Terraform</a></li>
+<li><a href="#win-3">18.3 3. Environment variables, then bootstrap</a></li>
+<li><a href="#win-4">18.4 4. Generate, upload, observe</a></li>
+<li><a href="#win-5">18.5 5. Verify and query</a></li>
+</ul>
+</li>
+<li><a href="#docker-h">19. Docker and Compose</a>
+</li>
+<li><a href="#kubernetes-h">20. Kubernetes: suspended operator Jobs</a>
+<ul>
+<li><a href="#k8s-order">20.1 Ordering and rerun</a></li>
+<li><a href="#irsa">20.2 IRSA trust and IAM (separate from Terraform)</a></li>
+</ul>
+</li>
+<li><a href="#ci-h">21. GitHub Actions: scope and the nested-repository limit</a>
+</li>
+<li><a href="#tests-h">22. Tests: exactly 38, offline</a>
+</li>
+<li><a href="#troubleshooting-h">23. Troubleshooting</a>
+</li>
+<li><a href="#recovery-h">24. Replay, cancel, restore and decommission</a>
+<ul>
+<li><a href="#replay">24.1 Replay one source version</a></li>
+<li><a href="#cancel">24.2 Cancel a still-running statement</a></li>
+<li><a href="#restore">24.3 Restore</a></li>
+<li><a href="#decommission">24.4 Decommission</a></li>
+</ul>
+</li>
+<li><a href="#readiness-h">25. Production readiness checklist</a>
+</li>
+<li><a href="#extensions-h">26. Extension paths Hypothetical</a>
+</li>
+<li><a href="#observations-h">27. Observations: places where the files disagree or leave gaps</a>
+</li>
+<li><a href="#file-index-h">28. Index of all 55 owned files</a>
+</li>
+<li><a href="#glossary-h">29. Glossary</a>
+</li>
+<li><a href="#sources-h">30. Source documents</a>
+</li></ol>
+</nav>
+<main id="content">
+<section id="overview">
+<h2 id="overview-h">1. Executive summary, scope and non-goals</h2>
+<p>This repository is a <strong>reference implementation</strong> of an analytical warehouse for retail sales. Producers deliver order-line snapshots as JSON Lines files to a versioned, KMS-encrypted Amazon S3 bucket; a chain of small serverless components turns each exact object version into one transactional load into a private, provisioned Amazon Redshift (RA3) cluster, where a stored procedure validates, deduplicates and merges the data into a small star schema. Reporting views and analytical SQL sit on top. Everything needed to deploy it (Terraform), operate it (a Python CLI, SQL runbooks, container and Kubernetes packaging) and regression-test its orchestration logic offline is included.</p>
+<p>It is explicitly <em>not</em> a certified production system and it carries <em>no</em> measured performance claims. Creating the files deploys nothing; AWS resources exist only after an operator runs Terraform against an account.</p>
+
+<div class="kv" role="list" aria-label="Project at a glance">
+<div role="listitem"><b>55</b><span>owned files indexed in <a href="#file-index">the file index</a> (including 6 docs files, the README and the Terraform lock file)</span></div>
+<div role="listitem"><b>3 + 1</b><span>Lambda handlers: dispatcher, worker, optional stream_ingest (3 modules, 1 optional)</span></div>
+<div role="listitem"><b>13</b><span>sales fields in the input contract</span></div>
+<div role="listitem"><b>6</b><span>tables across 4 schemas (staging, warehouse, etl, reporting views)</span></div>
+<div role="listitem"><b>4</b><span>reporting views</span></div>
+<div role="listitem"><b>15</b><span>statements executed by <code>bootstrap</code> (10 + 1 + 4)</span></div>
+<div role="listitem"><b>38</b><span>offline unit tests (all pass in the last local run)</span></div>
+<div role="listitem"><b>78</b><span>Terraform <code>resource</code> blocks, 14 <code>data</code> blocks (some conditional)</span></div>
+</div>
+
+<h3 id="goals">1.1 Goals</h3>
+<ul>
+<li><strong>Exact-version ingestion.</strong> The unit of work is not a key but a <em>(bucket, key, S3 version)</em> triple, so overwriting an object produces a new, separately identified batch.</li>
+<li><strong>Replay safety.</strong> Duplicate notifications, redelivered stream records and operator replays must not double-apply data. A ledger table inside the warehouse transaction is the final arbiter.</li>
+<li><strong>Atomic merges.</strong> Staging, COPY, validation, dimension merges, fact merges and the ledger row commit together or not at all.</li>
+<li><strong>Current-state facts with newer-wins corrections.</strong> One row per <code>(order_id, line_id)</code>; only a strictly newer <code>updated_at</code> replaces it.</li>
+<li><strong>Private network posture.</strong> No public subnets, no NAT gateway, no public Redshift endpoint; AWS APIs reached through VPC endpoints.</li>
+<li><strong>Separation of duties in IAM.</strong> Dispatcher, worker, state machine, Redshift COPY and stream-ingest roles each receive only what their code path uses.</li>
+<li><strong>Honest operations.</strong> Alarms, runbooks and documentation say what is and is not monitored, retried or proven.</li>
+</ul>
+
+<h3 id="non-goals">1.2 Non-goals and exclusions</h3>
+<div class="tw"><table>
+<caption>What the project intentionally does not do</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">Status in this repository</th></tr></thead>
+<tbody>
+<tr><th scope="row">Returns, refunds, deletes, tombstones, tax, shipping, multi-currency, Type 2 history</th><td>Outside the data contract. Amounts are USD; <code>net_amount = quantity &times; unit_price &minus; discount_amount</code>. Negative quantities and monetary values are rejected.</td></tr>
+<tr><th scope="row">Native Redshift streaming ingestion / streaming materialized views</th><td>Not used. Streams are landed as JSON Lines micro-batches in S3 and re-enter the file pipeline.</td></tr>
+<tr><th scope="row">Kafka brokers, topics, schema registry, MSK Serverless</th><td>Not created. Only an <em>existing provisioned</em> MSK cluster in the same account and region can be connected.</td></tr>
+<tr><th scope="row">EKS cluster, OIDC provider, operator IAM role</th><td>Not provisioned. Kubernetes manifests assume they exist; the IRSA role and trust policy are separate work.</td></tr>
+<tr><th scope="row">Automatic deployment</th><td>None. CI is offline; the image workflow only publishes a container image on manual dispatch. No workflow runs <code>terraform apply</code> or <code>kubectl apply</code>.</td></tr>
+<tr><th scope="row">Parquet or any non-JSON format; multi-file batches</th><td>Not loaded. One S3 object version equals one batch; a gzip-compressed JSONL file is still one object.</td></tr>
+<tr><th scope="row">Schema migrations</th><td>The numbered SQL is bootstrap, not a migration framework; <code>CREATE TABLE IF NOT EXISTS</code> does not alter existing tables.</td></tr>
+<tr><th scope="row">Multi-AZ high availability claims</th><td>The subnet group spans two Availability Zones, but the cluster resource sets no multi-AZ deployment option. See <a href="#network">the network section</a>.</td></tr>
+<tr><th scope="row">Local Redshift server</th><td>None. Docker and Compose run only the Python CLI and offline tests; AWS services are not emulated.</td></tr>
+<tr><th scope="row">Measured performance, throughput, RPO/RTO</th><td>None measured. Numbers such as 3600 s query aborts are policy thresholds, not benchmark results.</td></tr>
+<tr><th scope="row">BI tooling, row-level security, masking</th><td>Absent. Roles in <code>sql/access/roles.sql</code> are coarse object grants only.</td></tr>
+</tbody></table></div>
+
+<h3 id="reading">1.3 How to read this handbook</h3>
+<p>Sections follow the data: architecture and boundaries first, then the input contract, the code that handles it, the warehouse model and procedure, reporting, physical design, infrastructure, operator tooling, packaging, CI, observability, tests, troubleshooting, recovery and a production-readiness checklist. The <a href="#file-index">file index</a> maps every owned file to a purpose and the section that explains it. Where this handbook notices tension between files (for example, differing Terraform version requirements) it says so under <a href="#observations">observations</a> rather than silently choosing one.</p>
+</section>
+
+<section id="architecture">
+<h2 id="architecture-h">2. Architecture end to end</h2>
+<p>The core path is <strong>S3 &rarr; SQS &rarr; dispatcher Lambda &rarr; Step Functions &rarr; worker Lambda &rarr; Redshift Data API &rarr; Redshift</strong>. Each hop exists to give one failure mode one owner: S3 keeps the bytes, SQS keeps the &ldquo;a new version exists&rdquo; message until the dispatcher accepts it, Step Functions keeps long-running state so no Lambda waits for SQL, and Redshift keeps the transaction and the ledger.</p>
+<figure>
+<svg viewBox="0 0 1040 450" role="img" aria-labelledby="arch-t arch-d">
+<title id="arch-t">Architecture: file and stream ingestion into Redshift</title>
+<desc id="arch-d">A producer writes a versioned object to S3 incoming/sales. S3 notifies an SQS queue with a dead-letter queue. The dispatcher Lambda starts a Step Functions Standard execution named by batch identity. The state machine invokes the worker Lambda to submit and poll. The worker copies the exact object version to a snapshot, writes a manifest, and submits a Redshift Data API batch. Redshift COPYs the snapshot from S3 and runs the load procedure. Optional Kinesis and MSK feed a stream-ingest Lambda that writes new objects back into incoming/sales. Analysts read reporting views.</desc>
+<defs><marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="box" x="20" y="50" width="120" height="60" rx="6"/><text class="t" x="80" y="76" text-anchor="middle">Producer</text><text class="s" x="80" y="94" text-anchor="middle">PutObject</text>
+<rect class="box" x="180" y="50" width="140" height="60" rx="6"/><text class="t" x="250" y="74" text-anchor="middle">S3 incoming/sales/</text><text class="s" x="250" y="92" text-anchor="middle">versioned, SSE-KMS</text>
+<rect class="box" x="360" y="50" width="120" height="60" rx="6"/><text class="t" x="420" y="74" text-anchor="middle">SQS ingest</text><text class="s" x="420" y="92" text-anchor="middle">at-least-once</text>
+<rect class="alt" x="360" y="170" width="120" height="50" rx="6"/><text class="t" x="420" y="192" text-anchor="middle">Dead-letter queue</text><text class="s" x="420" y="208" text-anchor="middle">after 5 receives</text>
+<rect class="box" x="520" y="50" width="130" height="60" rx="6"/><text class="t" x="585" y="74" text-anchor="middle">Dispatcher</text><text class="s" x="585" y="92" text-anchor="middle">Lambda, in VPC</text>
+<rect class="box" x="690" y="50" width="140" height="60" rx="6"/><text class="t" x="760" y="74" text-anchor="middle">Step Functions</text><text class="s" x="760" y="92" text-anchor="middle">Standard, poll 60 s</text>
+<rect class="box" x="870" y="50" width="140" height="60" rx="6"/><text class="t" x="940" y="74" text-anchor="middle">Worker Lambda</text><text class="s" x="940" y="92" text-anchor="middle">submit / status</text>
+<rect class="box" x="690" y="200" width="140" height="60" rx="6"/><text class="t" x="760" y="224" text-anchor="middle">S3 snapshots/</text><text class="s" x="760" y="242" text-anchor="middle">+ manifests/</text>
+<rect class="grn" x="870" y="200" width="140" height="60" rx="6"/><text class="t" x="940" y="224" text-anchor="middle">Redshift RA3</text><text class="s" x="940" y="242" text-anchor="middle">private, 2+ nodes</text>
+<rect class="box" x="870" y="340" width="140" height="50" rx="6"/><text class="t" x="940" y="362" text-anchor="middle">Reporting views</text><text class="s" x="940" y="378" text-anchor="middle">analysts / BI</text>
+<rect class="alt" x="20" y="300" width="120" height="44" rx="6"/><text class="t" x="80" y="326" text-anchor="middle">Kinesis (opt.)</text>
+<rect class="alt" x="20" y="370" width="120" height="44" rx="6"/><text class="t" x="80" y="390" text-anchor="middle">Existing MSK</text><text class="s" x="80" y="405" text-anchor="middle">(opt.)</text>
+<rect class="alt" x="180" y="330" width="140" height="60" rx="6"/><text class="t" x="250" y="354" text-anchor="middle">stream_ingest</text><text class="s" x="250" y="372" text-anchor="middle">Lambda, 500/30 s</text>
+<path class="arr" d="M140 80H178" marker-end="url(#ah1)"/>
+<path class="arr" d="M320 80H358" marker-end="url(#ah1)"/>
+<path class="arr" d="M480 80H518" marker-end="url(#ah1)"/>
+<path class="arr" d="M650 80H688" marker-end="url(#ah1)"/>
+<path class="arr" d="M830 80H868" marker-end="url(#ah1)"/>
+<path class="arr dash" d="M420 110V168" marker-end="url(#ah1)"/>
+<path class="arr" d="M980 110V198" marker-end="url(#ah1)"/>
+<path class="arr" d="M900 110V150H760V198" marker-end="url(#ah1)"/>
+<path class="arr" d="M830 235H868" marker-end="url(#ah1)"/>
+<path class="arr" d="M940 260V338" marker-end="url(#ah1)"/>
+<path class="arr dash" d="M140 322L178 345" marker-end="url(#ah1)"/>
+<path class="arr dash" d="M140 392L178 375" marker-end="url(#ah1)"/>
+<path class="arr" d="M250 330V112" marker-end="url(#ah1)"/>
+<text class="s" x="1000" y="160">Data API batch</text>
+<text class="s" x="835" y="144" text-anchor="end">CopyObject(version) + manifest</text>
+<text class="s" x="849" y="226" text-anchor="middle">COPY</text>
+<text class="s" x="585" y="136" text-anchor="middle">StartExecution(name = batch_id)</text>
+<text class="s" x="260" y="230">new objects under</text><text class="s" x="260" y="244">incoming/sales/kinesis|kafka/</text>
+<text class="s" x="440" y="146">redrive</text>
+</svg>
+<figcaption>Figure 1. Component flow. Solid arrows are the load path; dashed arrows are failure/optional paths. All S3 prefixes shown live in one bucket.</figcaption>
+</figure>
+
+<div class="tw"><table>
+<caption>The path of one file, step by step</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Component</th><th scope="col">What happens</th><th scope="col">Acknowledged or failed when</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Producer</td><td>Writes a <code>.json</code>, <code>.jsonl</code>, <code>.json.gz</code> or <code>.jsonl.gz</code> object under <code>incoming/sales/</code>.</td><td>S3 returns success and a version ID (versioning is enabled by Terraform).</td></tr>
+<tr><td>2</td><td>S3 notification</td><td><code>s3:ObjectCreated:*</code> with prefix filter <code>incoming/sales/</code> sends a message to the ingest queue.</td><td>S3 delivery to SQS; the project does not alarm on a notification that never arrives.</td></tr>
+<tr><td>3</td><td>SQS + event source mapping</td><td>Batch size 10, 5 s batching window, <code>ReportBatchItemFailures</code>; visibility timeout 360 s; 20 s long polling.</td><td>A message is deleted only if the dispatcher did not report its ID as failed. After 5 receives it moves to the DLQ.</td></tr>
+<tr><td>4</td><td>Dispatcher Lambda</td><td>Parses the nested S3 notification, validates bucket, prefix, suffix and version, computes <code>batch_id</code>, calls <code>StartExecution</code> with <code>name = batch_id</code>.</td><td>Success or <code>ExecutionAlreadyExists</code> counts as accepted. Anything else fails only that message.</td></tr>
+<tr><td>5</td><td>Step Functions (Standard)</td><td>Runs Submit, waits 60 s, Polls, evaluates the status in a Choice state, loops until FINISHED, FAILED or ABORTED. 24 h execution timeout.</td><td>Execution status. <code>Failed</code> state raises <code>RedshiftBatchFailed</code> with the Redshift error as cause.</td></tr>
+<tr><td>6</td><td>Worker Lambda (<code>submit</code>)</td><td>Re-validates identity, <code>HeadObject</code> on the exact version, size check, <code>CopyObject</code> to <code>snapshots/&lt;batch_id&gt;/sales.json[.gz]</code>, writes <code>manifests/&lt;batch_id&gt;.json</code>, calls <code>BatchExecuteStatement</code>.</td><td>Returns <code>statement_id</code>. SQL has not finished yet.</td></tr>
+<tr><td>7</td><td>Redshift (one transaction)</td><td>Temp stage, <code>COPY</code> via manifest, <code>CALL etl.load_sales(...)</code>.</td><td>Commit on success; rollback of everything on any error.</td></tr>
+<tr><td>8</td><td>Worker Lambda (<code>status</code>)</td><td>Calls <code>DescribeStatement</code> and returns <code>status</code> (and <code>error</code> for FAILED/ABORTED).</td><td>Checked about once a minute by the state machine.</td></tr>
+<tr><td>9</td><td>Reporting</td><td>Analysts query <code>reporting.*</code> views; they are ordinary views, so they are consistent after commit.</td><td>&mdash;</td></tr>
+</tbody></table></div>
+
+<h3 id="design-principles">2.1 Design principles visible in the code</h3>
+<dl>
+<dt>Lambda orchestrates; Redshift transforms</dt><dd>No Lambda reads rows. Row handling happens in COPY and SQL. The worker returns in seconds even if COPY takes minutes, because Step Functions, not the worker, waits.</dd>
+<dt>Snapshots, not mutable keys</dt><dd>COPY never reads the producer's key. The worker copies one pinned version into a batch-specific snapshot object and builds a one-entry <code>mandatory</code> manifest, so a retry reads identical bytes even if the producer later overwrites the key. This immutability is <em>logical</em>: paths are deterministic from the batch ID and the worker never writes any other content there. Nothing in S3 prevents modification of the snapshot or manifest keys (the bucket policy denies deletes under <code>incoming/sales/*</code>, not overwrites of derived prefixes) unless <code>enable_object_lock</code> is opted into (default off), which adds S3 Object Lock retention to object versions.</dd>
+<dt>Identity before work</dt><dd>The dispatcher and worker both compute <code>SHA-256(bucket + &quot;\n&quot; + key + &quot;\n&quot; + version)</code>. The worker refuses input whose supplied <code>batch_id</code> does not match, so a malformed workflow input cannot smuggle a different identity.</dd>
+<dt>Idempotency lives with the data</dt><dd>Step Functions name uniqueness and Data API client tokens are conveniences with expiry windows. The permanent guarantee is the <code>etl.load_history</code> row written in the same transaction as the data.</dd>
+<dt>Failures are loud and specific</dt><dd>Validation errors raise exceptions inside the transaction; the Redshift error text travels through <code>DescribeStatement</code> to the Step Functions failure cause.</dd>
+</dl>
+</section>
+<section id="boundaries">
+<h2 id="boundaries-h">3. Identity, transaction, acknowledgement and retry boundaries</h2>
+<p>Most operational confusion in pipelines like this comes from treating &ldquo;the message was acknowledged&rdquo; as &ldquo;the data was loaded&rdquo;. This project has <strong>four distinct boundaries</strong>, each with its own retry owner. They are drawn in Figure 2 and tabulated below.</p>
+<figure>
+<svg viewBox="0 0 1040 330" role="img" aria-labelledby="bnd-t bnd-d">
+<title id="bnd-t">Acknowledgement and transaction boundaries</title>
+<desc id="bnd-d">Four horizontal spans. The SQS acknowledgement span covers the dispatcher accepting a workflow. The Step Functions span covers submit, wait, poll until a terminal Redshift status. The Data API request span covers one batch call. The Redshift transaction span covers SET, temp table, COPY, and CALL and ends in commit or rollback. Stream acknowledgement covers only the S3 write.</desc>
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t" x="10" y="22">Time &rarr;</text>
+<rect class="box" x="10" y="40" width="300" height="40" rx="6"/><text x="160" y="65" text-anchor="middle">SQS message: receive &rarr; StartExecution</text>
+<text class="s" x="10" y="98">Boundary A: SQS delete happens when the workflow is accepted, not when SQL finishes.</text>
+<rect class="box" x="10" y="115" width="1020" height="40" rx="6"/><text x="520" y="140" text-anchor="middle">Step Functions execution: Submit &rarr; Wait 60 s &rarr; Poll &rarr; ... &rarr; Succeed or Fail (24 h limit)</text>
+<text class="s" x="10" y="173">Boundary B: the workflow is the long-lived owner; Lambda invocations are short.</text>
+<rect class="box" x="160" y="190" width="170" height="40" rx="6"/><text x="245" y="215" text-anchor="middle">Data API batch request</text>
+<rect class="grn" x="330" y="190" width="560" height="40" rx="6"/><text x="610" y="215" text-anchor="middle">Redshift transaction: SET &middot; CREATE TEMP &middot; COPY &middot; CALL load_sales &rarr; COMMIT / ROLLBACK</text>
+<text class="s" x="160" y="248">Boundary C: one session, one transaction. Boundary D: ledger row is the last write inside it.</text>
+<rect class="alt" x="10" y="265" width="250" height="40" rx="6"/><text x="135" y="290" text-anchor="middle">Stream batch: decode &rarr; conditional S3 PUT</text>
+<text class="s" x="270" y="290">Stream acknowledgement = S3 persistence only; the file pipeline then repeats A&ndash;D.</text>
+</svg>
+<figcaption>Figure 2. What each success signal actually proves.</figcaption>
+</figure>
+
+<div class="tw"><table>
+<caption>Boundary reference</caption>
+<thead><tr><th scope="col">Boundary</th><th scope="col">Success means</th><th scope="col">Failure and retry owner</th></tr></thead>
+<tbody>
+<tr><th scope="row">SQS message / dispatcher</th><td>A Step Functions execution exists for this batch (newly started or already existing).</td><td>Failed message IDs are returned in <code>batchItemFailures</code>; SQS redelivers them up to 5 receives, then moves them to the DLQ (14-day retention). Successful messages in the same batch are not redelivered.</td></tr>
+<tr><th scope="row">Step Functions execution</th><td>Redshift reported <code>FINISHED</code> for the statement.</td><td>Retry applies only to the Lambda <em>invocation service</em> errors listed in <code>workflow.tf</code> (<code>Lambda.ServiceException</code>, <code>Lambda.AWSLambdaException</code>, <code>Lambda.SdkClientException</code> and <code>Lambda.TooManyRequestsException</code>), 5 times with exponential backoff and full jitter. It is <strong>not</strong> a retry for every boto3 <code>ClientError</code> raised inside the worker: such an exception fails the invocation and, with no <code>Catch</code>, the execution. No automatic restart; an operator uses <code>replay</code>. A statement status that is neither <code>FINISHED</code>, <code>FAILED</code> nor <code>ABORTED</code> (including any unrecognised value) takes the Choice default and loops back to the wait state until the 24-hour timeout.</td></tr>
+<tr><th scope="row">Data API batch</th><td>Statement ID returned; the SQL runs asynchronously.</td><td>Client token deduplicates identical submissions for a limited period; a failed statement under the same token can be returned from cache, hence the per-attempt token on replay.</td></tr>
+<tr><th scope="row">Redshift transaction</th><td>Data and ledger committed together.</td><td>Any exception rolls back COPY and every merge. No partial dimension or fact load, no ledger row.</td></tr>
+<tr><th scope="row">Stream consumer</th><td>The batch's JSONL object is durably in S3 (or an identical one was already there).</td><td>Kinesis: 10 retries, bisect on error, 1-day maximum record age, then metadata to an SQS failure queue. Kafka: retries without a discard destination.</td></tr>
+</tbody></table></div>
+
+<h3 id="identity">3.1 Batch identity</h3>
+<p><code>batch_id = SHA-256(bucket + &quot;\n&quot; + key + &quot;\n&quot; + version_id)</code>, rendered as 64 lowercase hex characters. It is implemented independently in <code>lambda/dispatcher.py</code> (<code>load_identity</code>), recomputed in <code>lambda/worker.py</code> and in <code>main.py replay</code>, and validated by the regular expression <code>^[0-9a-f]{64}$</code> in <code>etl.load_sales</code>.</p>
+<div class="warn"><p><strong>Source identity depends on three things.</strong> Change the bucket, the key (after URL-decoding) or the S3 version and you get a different batch. The same bytes uploaded under a new key are a <em>new</em> batch: the ledger will not recognise them as a duplicate. What protects against double effects in that case is not the ledger but the newer-wins merge rules: identical snapshots leave facts untouched because <code>updated_at</code> is not strictly greater.</p></div>
+<p>The ledger stores the original <code>source_uri</code> (<code>s3://bucket/key</code>, no version). Re-using a <code>batch_id</code> with a different URI raises an error, preserving the audit trail.</p>
+
+<h3 id="retry-matrix">3.2 Retry and duplicate matrix</h3>
+<div class="tw"><table>
+<caption>Duplicate and retry scenarios</caption>
+<thead><tr><th scope="col">Scenario</th><th scope="col">Outcome</th><th scope="col">Mechanism</th></tr></thead>
+<tbody>
+<tr><td>S3 delivers the same notification twice</td><td>One execution</td><td>Second <code>StartExecution</code> with the same name raises <code>ExecutionAlreadyExists</code>; dispatcher logs and acknowledges.</td></tr>
+<tr><td>Execution failed earlier, notification replayed from DLQ</td><td>No restart</td><td>Same exception path: a failed execution is <em>not</em> restarted by the dispatcher. Use <code>main.py replay</code>.</td></tr>
+<tr><td>Operator replays a failed load</td><td>New attempt, same ledger identity</td><td>Execution name <code>&lt;batch_id[:48]&gt;-&lt;attempt[:16]&gt;</code>; Data API token <code>SHA-256(batch_id + &quot;\n&quot; + attempt_token)</code>.</td></tr>
+<tr><td>Operator replays a load that already committed</td><td>No-op</td><td>Procedure finds the batch in <code>etl.load_history</code>, raises an INFO notice and returns.</td></tr>
+<tr><td>Producer overwrites a key</td><td>New batch</td><td>New version ID gives a new identity; old version's batch remains in the ledger.</td></tr>
+<tr><td>Kinesis/Kafka retry with the same boundaries</td><td>Same S3 object, no new version</td><td>Key derives from positions and content; <code>If-None-Match: *</code> yields 412, hash metadata verified.</td></tr>
+<tr><td>Kinesis retry with different boundaries (bisect)</td><td>Overlapping files</td><td>Different objects hold some of the same lines. The current fact table does not duplicate rows because of the newer-only merge, but each overlapping file is a separate batch, so <code>etl.load_history</code> row counts can overlap and must not be summed as distinct source rows.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="workflow">
+<h2 id="workflow-h">4. The Step Functions workflow: actual parameters</h2>
+<p>Defined in <code>infrastructure/workflow.tf</code> as the Terraform local <code>state_machine_definition</code>, encoded with <code>jsonencode</code>. The state machine is type <code>STANDARD</code>, named <code>&lt;project&gt;-&lt;environment&gt;-sales-load</code>.</p>
+<figure>
+<svg viewBox="0 0 1040 250" role="img" aria-labelledby="wf-t wf-d">
+<title id="wf-t">Sales-load state machine</title>
+<desc id="wf-d">Submit leads to WaitBeforePolling for 60 seconds, then Poll, then CheckStatus. FINISHED goes to Succeeded. FAILED or ABORTED goes to CaptureFailure then Failed. Any other status returns to WaitBeforePolling.</desc>
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="box" x="10" y="80" width="120" height="50" rx="6"/><text class="t" x="70" y="102" text-anchor="middle">Submit</text><text class="s" x="70" y="118" text-anchor="middle">worker: submit</text>
+<rect class="box" x="190" y="80" width="130" height="50" rx="6"/><text class="t" x="255" y="102" text-anchor="middle">WaitBeforePolling</text><text class="s" x="255" y="118" text-anchor="middle">60 seconds</text>
+<rect class="box" x="380" y="80" width="120" height="50" rx="6"/><text class="t" x="440" y="102" text-anchor="middle">Poll</text><text class="s" x="440" y="118" text-anchor="middle">worker: status</text>
+<rect class="box" x="560" y="80" width="120" height="50" rx="6"/><text class="t" x="620" y="102" text-anchor="middle">CheckStatus</text><text class="s" x="620" y="118" text-anchor="middle">Choice</text>
+<rect class="grn" x="760" y="20" width="120" height="44" rx="6"/><text class="t" x="820" y="47" text-anchor="middle">Succeeded</text>
+<rect class="alt" x="760" y="146" width="120" height="44" rx="6"/><text class="t" x="820" y="168" text-anchor="middle">CaptureFailure</text><text class="s" x="820" y="183" text-anchor="middle">Pass</text>
+<rect class="alt" x="920" y="146" width="110" height="44" rx="6"/><text class="t" x="975" y="168" text-anchor="middle">Failed</text><text class="s" x="975" y="183" text-anchor="middle">RedshiftBatchFailed</text>
+<path class="arr" d="M130 105H188" marker-end="url(#ah3)"/>
+<path class="arr" d="M320 105H378" marker-end="url(#ah3)"/>
+<path class="arr" d="M500 105H558" marker-end="url(#ah3)"/>
+<path class="arr" d="M680 95L758 48" marker-end="url(#ah3)"/>
+<path class="arr" d="M680 118L758 160" marker-end="url(#ah3)"/>
+<path class="arr" d="M880 168H918" marker-end="url(#ah3)"/>
+<path class="arr dash" d="M620 130V225H255V132" marker-end="url(#ah3)"/>
+<text class="s" x="700" y="64">FINISHED</text>
+<text class="s" x="684" y="152">FAILED / ABORTED</text>
+<text class="s" x="330" y="218">any other status (SUBMITTED, PICKED, STARTED, ...)</text>
+</svg>
+<figcaption>Figure 3. State machine. The loop back to the wait state is the default branch of the Choice state.</figcaption>
+</figure>
+<div class="tw"><table>
+<caption>State-by-state parameters</caption>
+<thead><tr><th scope="col">State</th><th scope="col">Type</th><th scope="col">Parameters</th></tr></thead>
+<tbody>
+<tr><th scope="row">(machine)</th><td>&mdash;</td><td><code>TimeoutSeconds = 86400</code>; logging level <code>ERROR</code>, <code>include_execution_data = false</code>, log group <code>/aws/vendedlogs/states/&lt;name&gt;-sales-load</code> with <code>log_retention_days</code> retention.</td></tr>
+<tr><th scope="row">Submit</th><td>Task <code>arn:aws:states:::lambda:invoke</code></td><td>Payload <code>{action: &quot;submit&quot;, load: &lt;entire execution input&gt;}</code>. <code>ResultSelector</code> keeps only <code>statement_id</code> from <code>$.Payload</code>, stored at <code>$.submission</code>. Retry on <code>Lambda.ServiceException</code>, <code>Lambda.AWSLambdaException</code>, <code>Lambda.SdkClientException</code>, <code>Lambda.TooManyRequestsException</code>: interval 2 s, backoff 2.0, max 5 attempts, max delay 30 s, full jitter.</td></tr>
+<tr><th scope="row">WaitBeforePolling</th><td>Wait</td><td><code>Seconds = 60</code>.</td></tr>
+<tr><th scope="row">Poll</th><td>Task</td><td>Payload <code>{action: &quot;status&quot;, statement_id: $.submission.statement_id}</code>; result at <code>$.poll</code>; same retry policy as Submit.</td></tr>
+<tr><th scope="row">CheckStatus</th><td>Choice</td><td><code>FINISHED</code> &rarr; Succeeded; <code>FAILED</code> or <code>ABORTED</code> &rarr; CaptureFailure; <em>default</em> &rarr; WaitBeforePolling.</td></tr>
+<tr><th scope="row">CaptureFailure</th><td>Pass</td><td>Copies <code>$.poll.Payload.error</code> into <code>$.poll.error</code>.</td></tr>
+<tr><th scope="row">Succeeded / Failed</th><td>Succeed / Fail</td><td>Fail has <code>Error = RedshiftBatchFailed</code>, <code>CausePath = $.poll.error</code>.</td></tr>
+</tbody></table></div>
+<h3 id="workflow-input">4.1 Execution input</h3>
+<p>From the dispatcher: <code>{"bucket", "key", "version_id", "batch_id"}</code> as compact, key-sorted JSON. From <code>main.py replay</code> the same four fields plus <code>attempt_token</code> (32 lowercase hex characters). The state machine passes the entire input to the worker as <code>load</code>.</p>
+<div class="note"><p><strong>No Catch blocks.</strong> The definition has Retry on transient Lambda errors but no <code>Catch</code>. If the worker raises (for example, <code>ValueError</code> for an invalid identity, or an S3 <code>AccessDenied</code> in <code>submit</code>), the execution fails directly and the <code>ExecutionsFailed</code> alarm is the signal. A Redshift-side failure is different: the worker returns normally with <code>status = FAILED</code>, and the Choice state routes to the explicit Failed state.</p></div>
+<p>The role used by Step Functions can invoke only the worker function (and its versions) and deliver logs to the state machine's log group; its trust policy is conditioned on the account and the exact state machine ARN. There is no separate &ldquo;timeout handler&rdquo;: if the 24-hour limit is reached, the execution times out while a Data API statement could still be running (see <a href="#recovery">recovery</a>).</p>
+</section>
+<section id="input-contract">
+<h2 id="input-contract-h">5. The input contract: files, fields and rules</h2>
+<h3 id="file-rules">5.1 File-level rules</h3>
+<ul>
+<li><strong>Location and name.</strong> Key must start with <code>incoming/sales/</code> and end with <code>.json</code>, <code>.jsonl</code>, <code>.json.gz</code> or <code>.jsonl.gz</code> (case-sensitive). Stream-landed objects use <code>incoming/sales/kinesis/&lt;digest&gt;.jsonl</code> or <code>incoming/sales/kafka/&lt;digest&gt;.jsonl</code>.</li>
+<li><strong>Format.</strong> UTF-8, one JSON object per line (newline-delimited). A <code>.json</code> file is still treated as JSON Lines, <strong>not</strong> a JSON array. Parquet, CSV and other formats are not loaded; the dispatcher rejects any other suffix.</li>
+<li><strong>Compression.</strong> A <code>.gz</code> suffix adds the <code>GZIP</code> option to COPY and keeps the <code>.gz</code> suffix on the snapshot. One gzip file is one object and one batch; a gzip stream is not splittable, so COPY cannot parallelise inside it.</li>
+<li><strong>Size.</strong> Nonempty and at most <code>5 GiB</code> (<code>MAX_COPY_BYTES = 5 * 1024**3</code>). This limit comes from the single-request S3 <code>CopyObject</code> API used for snapshotting; it is <em>not</em> a Redshift limit. Larger inputs would need a multipart copy path that does not exist here.</li>
+<li><strong>Versioning.</strong> The S3 event must carry a real <code>versionId</code> (not missing, empty or <code>null</code>).</li>
+<li><strong>Timestamps and money.</strong> Timestamps are UTC without an offset (ISO-8601 such as <code>2025-01-01T12:00:00</code>); amounts are USD decimals. Send amounts as strings (<code>&quot;100.00&quot;</code>) to avoid binary floating point.</li>
+</ul>
+
+<h3 id="fields">5.2 The 13 fields</h3>
+<p>COPY uses <code>FORMAT AS JSON 'auto'</code>, so JSON property names map to <code>staging.sales</code> column names. All 13 columns are <code>NOT NULL</code>; a missing or null value fails the COPY, which fails the load. The rules in the last column are enforced by <code>etl.load_sales</code> <em>before</em> any warehouse table is modified.</p>
+<div class="tw"><table>
+<caption>Field dictionary (sample generator values from <code>warehouse/sample.py</code> for orientation)</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Field</th><th scope="col">Redshift type / encoding</th><th scope="col">Loader rule</th><th scope="col">Sample generator</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>order_id</code></td><td><code>VARCHAR(64)</code> ZSTD</td><td>Not blank after <code>BTRIM</code>. With <code>line_id</code> forms the fact key.</td><td><code>ORD-000000001</code>, three lines per order</td></tr>
+<tr><td>2</td><td><code>line_id</code></td><td><code>INTEGER</code> AZ64</td><td>&gt; 0</td><td>1&ndash;3</td></tr>
+<tr><td>3</td><td><code>order_timestamp</code></td><td><code>TIMESTAMP</code> AZ64</td><td>Must not be later than <code>updated_at</code>. Its date part becomes <code>order_date</code>.</td><td>2025-01-01 plus one minute per row</td></tr>
+<tr><td>4</td><td><code>customer_id</code></td><td><code>BIGINT</code> AZ64</td><td>&gt; 0. Fact DISTKEY.</td><td>1&ndash;100</td></tr>
+<tr><td>5</td><td><code>customer_name</code></td><td><code>VARCHAR(200)</code> ZSTD</td><td>Not blank. Type 1 attribute.</td><td><code>Customer N</code></td></tr>
+<tr><td>6</td><td><code>customer_region</code></td><td><code>VARCHAR(100)</code> ZSTD</td><td>Not blank. Type 1 attribute.</td><td>East / West / North / South</td></tr>
+<tr><td>7</td><td><code>product_id</code></td><td><code>BIGINT</code> AZ64</td><td>&gt; 0</td><td>1&ndash;20</td></tr>
+<tr><td>8</td><td><code>product_name</code></td><td><code>VARCHAR(200)</code> ZSTD</td><td>Not blank. Type 1 attribute.</td><td><code>Product N</code></td></tr>
+<tr><td>9</td><td><code>category</code></td><td><code>VARCHAR(100)</code> ZSTD</td><td>Not blank. Type 1 attribute.</td><td>Home / Office / Outdoor / Technology</td></tr>
+<tr><td>10</td><td><code>quantity</code></td><td><code>INTEGER</code> AZ64</td><td>&ge; 0 (zero is accepted)</td><td>1&ndash;5</td></tr>
+<tr><td>11</td><td><code>unit_price</code></td><td><code>DECIMAL(18,2)</code> AZ64</td><td>&ge; 0</td><td><code>&quot;10.00&quot;</code> to <code>&quot;200.00&quot;</code></td></tr>
+<tr><td>12</td><td><code>discount_amount</code></td><td><code>DECIMAL(18,2)</code> AZ64</td><td>&ge; 0 and &le; <code>quantity &times; unit_price</code>. One line-level discount.</td><td><code>&quot;1.00&quot;</code></td></tr>
+<tr><td>13</td><td><code>updated_at</code></td><td><code>TIMESTAMP</code> AZ64</td><td>&ge; <code>order_timestamp</code>. The version clock for newer-wins.</td><td>Equals <code>order_timestamp</code></td></tr>
+</tbody></table></div>
+<p>A valid record, as in the README:</p>
+<pre class="code" tabindex="0"><code>{"order_id":"ORD-1","line_id":1,"order_timestamp":"2025-01-01T12:00:00","customer_id":1,"customer_name":"Customer 1","customer_region":"East","product_id":10,"product_name":"Desk","category":"Office","quantity":2,"unit_price":"100.00","discount_amount":"10.00","updated_at":"2025-01-01T12:01:00"}</code></pre>
+<div class="note"><p><strong>COPY behavior the project relies on but does not configure.</strong> No <code>MAXERROR</code>, <code>TRUNCATECOLUMNS</code> or <code>ACCEPTINVCHARS</code> option is passed, so Redshift's defaults apply: a row that cannot be converted, or a string longer than its column, fails the COPY and therefore the entire transaction. The project does not test how COPY treats unexpected extra JSON keys in files; the stream adapter, by contrast, rejects extra keys itself.</p></div>
+
+<h3 id="sample-data">5.3 The sample generator</h3>
+<p><code>warehouse/sample.py</code> writes deterministic synthetic rows. It raises <code>ValueError</code> for <code>rows &lt; 1</code>, writes with <code>newline="\n"</code>, and starts at 2025-01-01 00:00 with one minute per row. Because it is deterministic, generating again yields the same keys; uploading the same content under a new key creates a new batch whose rows are identical, so facts are untouched (the equal <code>updated_at</code> is not newer). 10,000 rows span about 6.9 days, i.e. seven distinct dates.</p>
+</section>
+
+<section id="lambdas">
+<h2 id="lambdas-h">6. Lambda handlers in detail</h2>
+<div class="tw"><table>
+<caption>Function settings (from <code>infrastructure/compute.tf</code> and <code>streaming.tf</code>)</caption>
+<thead><tr><th scope="col">Function</th><th scope="col">Handler</th><th scope="col">Runtime / timeout / memory</th><th scope="col">Network</th><th scope="col">Environment</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>&lt;name&gt;-dispatcher</code></th><td><code>dispatcher.handler</code></td><td>python3.12 / 30 s / 256 MB</td><td>Private subnets, Lambda security group</td><td><code>STATE_MACHINE_ARN</code>, <code>DATA_BUCKET</code></td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-worker</code></th><td><code>worker.handler</code></td><td>python3.12 / 900 s / 512 MB</td><td>Private subnets, Lambda security group</td><td><code>REDSHIFT_CLUSTER_ID</code>, <code>REDSHIFT_DATABASE</code>, <code>REDSHIFT_SECRET_ARN</code>, <code>COPY_ROLE_ARN</code>, <code>DATA_BUCKET</code></td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-stream-ingest</code> (optional)</th><td><code>stream_ingest.handler</code></td><td>python3.12 / 60 s / 512 MB</td><td><strong>Not</strong> VPC-attached (it only writes S3)</td><td><code>DATA_BUCKET</code></td></tr>
+</tbody></table></div>
+<p>All three are packaged from the entire <code>lambda/</code> directory (via <code>archive_file</code>, excluding <code>__pycache__</code> and <code>*.pyc</code>); the handler setting selects the module. The stream function reuses the worker's archive hash. Lambda supplies <code>boto3</code>; the project's <code>requirements.txt</code> is for the CLI and tests only.</p>
+
+<h3 id="dispatcher-code">6.1 <code>lambda/dispatcher.py</code></h3>
+<p><strong>Functions:</strong> <code>load_identity(bucket, key, version_id)</code> and <code>handler(event, context)</code>. The handler loops over SQS records; for each message it parses the body as JSON and requires an object.</p>
+<ol>
+<li>An <code>s3:TestEvent</code> (S3's configuration probe) is skipped silently.</li>
+<li><code>Records</code> must be a nonempty list; every record must be an object whose <code>eventName</code> starts with <code>ObjectCreated:</code>.</li>
+<li>The bucket must equal <code>DATA_BUCKET</code>; the key (decoded with <code>unquote_plus</code>) must start with <code>incoming/sales/</code> and end with one of the four suffixes; <code>versionId</code> must be a nonempty string other than <code>"null"</code>.</li>
+<li>Compute <code>batch_id</code> and call <code>start_execution(name=batch_id, input=compact sorted JSON)</code>.</li>
+<li><code>ExecutionAlreadyExists</code> is logged as <code>execution_already_exists</code> and treated as success; any other <code>ClientError</code>, and any <code>ValueError</code>, <code>KeyError</code> or <code>TypeError</code> from bad shapes, is logged with <code>LOGGER.exception</code> and adds the message ID to <code>batchItemFailures</code>.</li>
+</ol>
+<div class="warn"><p><strong>Partial-failure subtlety.</strong> One SQS message can hold several S3 records. If the third record is malformed the whole message is reported failed, and on redelivery the first two records are dispatched again; the deterministic execution name makes that harmless. Also, because the handler <em>returns</em> failures rather than raising, the Lambda <code>Errors</code> metric does <strong>not</strong> count poison messages. They surface as redeliveries, queue age and finally DLQ depth &mdash; see <a href="#alarms">alarms</a>.</p></div>
+
+<h3 id="worker-code">6.2 <code>lambda/worker.py</code></h3>
+<p><strong>Functions:</strong> <code>literal(value)</code> (single-quote SQL literal with doubled quotes), <code>submit(load)</code>, <code>handler(event, context)</code>.</p>
+<h4>submit</h4>
+<ol>
+<li>Reject unless: bucket equals <code>DATA_BUCKET</code>, key has the prefix and a supported suffix, version is present and not <code>"null"</code>, and <code>batch_id</code> equals the recomputed hash.</li>
+<li>Validate <code>COPY_ROLE_ARN</code> against <code>arn:aws(-us-gov|-cn)?:iam::&lt;12 digits&gt;:role/...</code>.</li>
+<li>Validate an optional <code>attempt_token</code> as 32 lowercase hex characters. The Data API <code>ClientToken</code> is <code>batch_id</code> when there is no attempt token, otherwise <code>SHA-256(batch_id + "\n" + attempt_token)</code>.</li>
+<li><code>HeadObject</code> with <code>VersionId</code>; <code>ContentLength</code> must be in <code>(0, 5 GiB]</code>.</li>
+<li><code>CopyObject</code> from <code>(key, version)</code> to <code>snapshots/&lt;batch_id&gt;/sales.json</code> (plus <code>.gz</code> when the key ends in <code>.gz</code>), <code>MetadataDirective="COPY"</code>.</li>
+<li><code>PutObject</code> a manifest <code>manifests/&lt;batch_id&gt;.json</code> containing a single entry with the snapshot URL and <code>"mandatory": true</code>, so a missing file fails COPY.</li>
+<li>Submit the four-statement batch below with <code>StatementName = sales-&lt;batch_id&gt;</code>, and return <code>{statement_id, batch_id}</code>.</li>
+</ol>
+<pre class="code" tabindex="0"><code>    # BatchExecuteStatement shares one session and transaction across staging, COPY, and CALL.
+    sql = [
+        "SET query_group TO 'etl'",
+        "CREATE TEMP TABLE stage_sales (LIKE staging.sales)",
+        f"COPY stage_sales FROM {literal(f's3://{bucket}/{manifest}')} "
+        f"IAM_ROLE {literal(copy_role)} MANIFEST FORMAT AS JSON 'auto' "
+        "DATEFORMAT 'auto' TIMEFORMAT 'auto'" + (" GZIP" if key.endswith(".gz") else ""),
+        f"CALL etl.load_sales({literal(batch_id)}, {literal(f's3://{bucket}/{key}')})",
+    ]
+    response = boto3.client("redshift-data").batch_execute_statement(
+        ClusterIdentifier=os.environ["REDSHIFT_CLUSTER_ID"],
+        Database=os.environ["REDSHIFT_DATABASE"],
+        SecretArn=os.environ["REDSHIFT_SECRET_ARN"],</code></pre><p class="src">Excerpt from <a href="../lambda/worker.py">lambda/worker.py</a>, lines 68&ndash;80</p>
+<h4>status</h4>
+<p>Calls <code>DescribeStatement</code>; returns <code>{statement_id, status}</code>. For <code>FAILED</code> or <code>ABORTED</code> it adds <code>error</code> (the Redshift message, or a generic fallback) and logs <code>load_failed</code>. Any other <code>action</code> raises <code>ValueError</code>.</p>
+<p>The ledger's <code>source_uri</code> is built from the <em>original</em> key, while COPY reads the <em>snapshot</em>; that is why <code>COPY</code> and <code>CALL</code> reference different S3 paths. The <code>COPY</code> uses the Redshift-attached <code>copy_role_arn</code>, not the worker's own credentials.</p>
+</section>
+
+<section id="streaming">
+<h2 id="streaming-h">7. Kinesis and existing MSK micro-batch ingestion</h2>
+<p>Streaming is <span class="tag impl">implemented</span> but <strong>disabled by default</strong>. It is deliberately micro-batch: a Lambda event source mapping collects up to 500 records or 30 seconds, <code>lambda/stream_ingest.py</code> writes one JSONL object to S3, and the existing file pipeline does the rest. This is not Redshift native streaming ingestion and creates no streaming materialized views.</p>
+<figure>
+<svg viewBox="0 0 960 230" role="img" aria-labelledby="st-t st-d">
+<title id="st-t">Streaming landing path</title>
+<desc id="st-d">Kinesis stream or existing MSK topic feed the stream_ingest Lambda via event source mappings. The Lambda writes one conditional S3 object per batch under incoming/sales/kinesis or kafka. S3 notifications then enter the normal SQS and workflow path. Kinesis failures go to an SQS failure queue.</desc>
+<defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="alt" x="10" y="30" width="170" height="54" rx="6"/><text class="t" x="95" y="54" text-anchor="middle">Kinesis (on-demand)</text><text class="s" x="95" y="71" text-anchor="middle">7-day retention</text>
+<rect class="alt" x="10" y="130" width="170" height="54" rx="6"/><text class="t" x="95" y="154" text-anchor="middle">Existing MSK topic</text><text class="s" x="95" y="171" text-anchor="middle">IAM or SCRAM</text>
+<rect class="box" x="260" y="80" width="190" height="60" rx="6"/><text class="t" x="355" y="105" text-anchor="middle">stream_ingest Lambda</text><text class="s" x="355" y="123" text-anchor="middle">decode, canonicalise, conditional PUT</text>
+<rect class="box" x="530" y="80" width="190" height="60" rx="6"/><text class="t" x="625" y="105" text-anchor="middle">S3 incoming/sales/</text><text class="s" x="625" y="123" text-anchor="middle">kinesis|kafka/&lt;digest&gt;.jsonl</text>
+<rect class="box" x="790" y="80" width="160" height="60" rx="6"/><text class="t" x="870" y="105" text-anchor="middle">Normal pipeline</text><text class="s" x="870" y="123" text-anchor="middle">SQS &rarr; SF &rarr; Redshift</text>
+<rect class="alt" x="260" y="175" width="190" height="44" rx="6"/><text class="t" x="355" y="195" text-anchor="middle">SQS failure queue</text><text class="s" x="355" y="211" text-anchor="middle">Kinesis only, metadata</text>
+<path class="arr" d="M180 57L258 100" marker-end="url(#ah4)"/>
+<path class="arr" d="M180 157L258 120" marker-end="url(#ah4)"/>
+<path class="arr" d="M450 110H528" marker-end="url(#ah4)"/>
+<path class="arr" d="M720 110H788" marker-end="url(#ah4)"/>
+<path class="arr dash" d="M355 140V173" marker-end="url(#ah4)"/>
+</svg>
+<figcaption>Figure 4. Streaming path. Landing in S3 is the stream-side acknowledgement.</figcaption>
+</figure>
+
+<h3 id="stream-decode">7.1 Decoding and canonical identities</h3>
+<p><code>decode_sales(encoded)</code> performs <strong>syntax</strong> validation only: strict base64 (<code>validate=True</code>), UTF-8, JSON with <code>NaN</code>/<code>Infinity</code> rejected, duplicate property names rejected (<code>unique_keys</code> object-pairs hook), top-level object whose key set equals the 13 fields exactly, and no <code>null</code>, object, array or boolean values (booleans are Python integers and would otherwise slip through). Types, lengths, decimal scale, business rules and conflicts are left to the database.</p>
+<p><code>decode_batch(event)</code> normalises both transports. For each record it builds an <strong>identity list</strong>:</p>
+<div class="tw"><table>
+<caption>Canonical record identities</caption>
+<thead><tr><th scope="col">Source</th><th scope="col">Detection</th><th scope="col">Identity</th><th scope="col">Rejected</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kinesis</th><td>Event has <code>Records</code>, each <code>eventSource = aws:kinesis</code></td><td><code>[eventSourceARN, eventID, kinesis.sequenceNumber]</code></td><td>Other event sources, empty batch</td></tr>
+<tr><th scope="row">Kafka (MSK)</th><td><code>eventSource = aws:kafka</code>; records grouped by partition key</td><td><code>[eventSourceArn, topic, partition, offset]</code></td><td>Tombstones (<code>value</code> is null), empty batch</td></tr>
+</tbody></table></div>
+<ol>
+<li>Pairs of (identity, row) are sorted by the compact JSON text of the identity. This is a <em>string</em> sort used only for a repeatable batch ordering &mdash; offset 10 sorts before offset 9 &mdash; and has no business meaning.</li>
+<li>The body is each row serialised with sorted keys and compact separators (<code>allow_nan=False</code>), one per line.</li>
+<li><code>digest = SHA-256(positions_json + "\n" + body)</code>. Both positions and content participate, so changing a source offset changes the key; reordering records within an event does not.</li>
+<li>The S3 key is <code>incoming/sales/&lt;kind&gt;/&lt;digest&gt;.jsonl</code>.</li>
+</ol>
+<h3 id="stream-conditional">7.2 Conditional write and checksum</h3>
+<pre class="code" tabindex="0"><code>def handler(event, context):
+    """Conditionally land a whole batch and verify duplicate writes without overwriting."""
+    kind, digest, body, count = decode_batch(event)
+    bucket = os.environ["DATA_BUCKET"]
+    key = f"incoming/sales/{kind}/{digest}.jsonl"
+    body_hash = hashlib.sha256(body).hexdigest()
+    s3 = boto3.client("s3")
+    try:
+        response = s3.put_object(
+            Bucket=bucket, Key=key, Body=body, ContentType="application/x-ndjson",
+            Metadata={"sha256": body_hash}, IfNoneMatch="*",  # Preserve the first object's version.
+            ChecksumSHA256=base64.b64encode(hashlib.sha256(body).digest()).decode(),
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] not in {"PreconditionFailed", "412"}:
+            raise
+        # Only an existing identical batch is success; authorization/transient errors propagate.
+        existing = s3.head_object(Bucket=bucket, Key=key)
+        if existing.get("Metadata", {}).get("sha256") != body_hash:
+            raise ValueError("Existing stream batch object has conflicting content") from error
+        response = existing
+    version = response.get("VersionId")
+    if not version or version == "null":
+        raise RuntimeError("Streaming landing bucket must have versioning enabled")
+    LOGGER.info("stream_landed source=%s records=%s key=%s version=%s", kind, count, key, version)
+    return {"bucket": bucket, "key": key, "version_id": version, "records": count}</code></pre><p class="src">Excerpt from <a href="../lambda/stream_ingest.py">lambda/stream_ingest.py</a>, lines 87&ndash;112</p>
+<ul>
+<li><code>IfNoneMatch="*"</code> makes the write conditional: if the key exists S3 answers 412 (<code>PreconditionFailed</code>) and no new version is created, preserving the first object's version ID.</li>
+<li><code>ChecksumSHA256</code> (base64 of the body hash) lets S3 verify the upload; metadata <code>sha256</code> (hex body hash) is stored for later comparison.</li>
+<li>On 412 the handler <code>HeadObject</code>s the key. Only a matching <code>sha256</code> <em>metadata</em> value counts as success &mdash; the stored object content is not re-read, so an external writer that copied the metadata (or any other writer under the stream prefixes) defeats the check and must be excluded by access control; a mismatch raises <code>ValueError</code> (&ldquo;conflicting content&rdquo;). Any other <code>ClientError</code> (for example <code>AccessDenied</code>) propagates so the event source retries, and <code>HeadObject</code> is not even attempted.</li>
+<li>A missing or <code>"null"</code> version ID raises <code>RuntimeError</code>: the landing bucket must be versioned, because the dispatcher would otherwise reject the object anyway.</li>
+<li>Invalid input raises <em>before</em> any S3 client call, so a batch is landed whole or not at all.</li>
+</ul>
+
+<h3 id="stream-limits">7.3 Exact limitations</h3>
+<div class="tw"><table>
+<caption>Streaming guarantees and their limits</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">Behavior</th></tr></thead>
+<tbody>
+<tr><th scope="row">Delivery semantics</th><td>At-least-once end to end. Different batch boundaries on retry can produce overlapping files (and overlapping <code>load_history</code> counts); downstream newer-wins merging keeps the current fact free of duplicates. This is not an exactly-once promise, and the project makes none.</td></tr>
+<tr><th scope="row">Acknowledgement</th><td>After the S3 write only, not after the Redshift commit. Measure freshness with workflow and quality monitoring.</td></tr>
+<tr><th scope="row">Syntax vs database validation</th><td>Adapter accepts a numeric JSON <code>quantity</code> as 2.5 or a string <code>"abc"</code>; both would later fail in COPY. Failures therefore appear as <em>workflow</em> failures, not stream errors.</td></tr>
+<tr><th scope="row">Poison records (Kinesis)</th><td>A bad record fails its batch. <code>bisect_batch_on_function_error</code> splits to isolate it. After <strong>10</strong> retries or when records exceed <strong>86,400 s (1 day)</strong>, batch metadata goes to the SQS failure queue. Stream retention is <strong>168 h (7 days)</strong>, so recover the original records from the stream within that window; the SQS message has no payload.</td></tr>
+<tr><th scope="row">Poison records (MSK)</th><td>No retry cutoff and no failure destination are configured. A failing batch retries and can block its partition until fixed or until topic retention discards it.</td></tr>
+<tr><th scope="row">Start position</th><td><code>TRIM_HORIZON</code> for both. For MSK this applies only to a consumer group without committed offsets; the group is <code>&lt;project&gt;-&lt;environment&gt;-sales</code>. Reusing a group resumes committed offsets.</td></tr>
+<tr><th scope="row">MSK scope</th><td>Existing <em>provisioned</em> cluster in the same account and region, ARN matching the commercial-partition pattern. No brokers or topic are created. Authentication is IAM by default or SASL/SCRAM-512 if <code>msk_scram_secret_arn</code> is set.</td></tr>
+<tr><th scope="row">MSK network</th><td>The ESM poller needs a path to the brokers: broker security group rules, DNS and NAT or endpoints in the <em>broker</em> VPC are external. This stack's VPC endpoints are not shared with it and Terraform makes no changes to the broker network.</td></tr>
+<tr><th scope="row">Throughput</th><td>Every micro-batch starts a workflow, and the ledger lock serialises loads. Many shards/partitions with small batches can overwhelm COPY and workflow capacity. No measurement is provided.</td></tr>
+</tbody></table></div>
+<div class="note"><p><strong>Producer format.</strong> Send the sales object as plain JSON bytes in the Kinesis data blob or Kafka value. Lambda's event source base64-encodes it; the adapter decodes it. Do not pre-encode, wrap in an envelope or send arrays. Kafka keys, headers and Kinesis partition keys are transport metadata, not sales fields.</p></div>
+</section>
+<section id="data-model">
+<h2 id="data-model-h">8. The warehouse data model</h2>
+<p>Four schemas separate roles: <code>staging</code> holds the permanent column template for the input contract; <code>warehouse</code> holds the star schema; <code>etl</code> holds the loader procedure and the ledger; <code>reporting</code> holds views. Everything is created by <code>sql/001_schema.sql</code> (tables) and <code>sql/003_reporting.sql</code> (views); <code>sql/002_load_sales.sql</code> creates the procedure.</p>
+<figure>
+<svg viewBox="0 0 900 330" role="img" aria-labelledby="dm-t dm-d">
+<title id="dm-t">Star schema</title>
+<desc id="dm-d">fact_sales in the centre references dim_customer by customer_id, dim_product by product_id and dim_date by order_date equal to date_value. etl.load_history is a separate ledger linked logically to fact_sales by batch_id. staging.sales is the COPY column template and no rows are loaded into it.</desc>
+<rect class="box" x="20" y="30" width="200" height="110" rx="6"/><text class="t" x="120" y="52" text-anchor="middle">dim_customer</text><text class="s" x="120" y="74" text-anchor="middle">customer_id</text><text class="s" x="120" y="90" text-anchor="middle">customer_name, customer_region</text><text class="s" x="120" y="106" text-anchor="middle">source_updated_at</text><text class="s" x="120" y="126" text-anchor="middle">DISTSTYLE ALL</text>
+<rect class="box" x="680" y="30" width="200" height="110" rx="6"/><text class="t" x="780" y="52" text-anchor="middle">dim_product</text><text class="s" x="780" y="74" text-anchor="middle">product_id</text><text class="s" x="780" y="90" text-anchor="middle">product_name, category</text><text class="s" x="780" y="106" text-anchor="middle">source_updated_at</text><text class="s" x="780" y="126" text-anchor="middle">DISTSTYLE AUTO</text>
+<rect class="grn" x="300" y="100" width="300" height="140" rx="6"/><text class="t" x="450" y="124" text-anchor="middle">fact_sales</text><text class="s" x="450" y="146" text-anchor="middle">(order_id, line_id) current row</text><text class="s" x="450" y="162" text-anchor="middle">order_date, customer_id, product_id</text><text class="s" x="450" y="178" text-anchor="middle">quantity, unit_price, discount_amount</text><text class="s" x="450" y="194" text-anchor="middle">gross_amount, net_amount</text><text class="s" x="450" y="210" text-anchor="middle">updated_at, loaded_at, batch_id</text><text class="s" x="450" y="228" text-anchor="middle">DISTKEY(customer_id) SORTKEY(order_date, customer_id)</text>
+<rect class="box" x="340" y="270" width="220" height="50" rx="6"/><text class="t" x="450" y="291" text-anchor="middle">dim_date</text><text class="s" x="450" y="308" text-anchor="middle">date_value, calendar attrs; ALL, SORTKEY</text>
+<rect class="alt" x="20" y="200" width="220" height="70" rx="6"/><text class="t" x="130" y="222" text-anchor="middle">etl.load_history</text><text class="s" x="130" y="240" text-anchor="middle">batch_id, source_uri, loaded_count,</text><text class="s" x="130" y="256" text-anchor="middle">loaded_at; ALL, SORTKEY(batch_id)</text>
+<rect class="alt" x="660" y="200" width="220" height="70" rx="6"/><text class="t" x="770" y="222" text-anchor="middle">staging.sales</text><text class="s" x="770" y="240" text-anchor="middle">13-column COPY template</text><text class="s" x="770" y="256" text-anchor="middle">per-load TEMP copy is used</text>
+<path class="arr" d="M220 85H298"/><path class="arr" d="M600 85H678"/><path class="arr" d="M450 240V268"/>
+<path class="arr dash" d="M240 235H298"/><path class="arr dash" d="M600 190L660 220"/>
+</svg>
+<figcaption>Figure 5. Logical relationships. No primary or foreign keys are declared; the loader and quality SQL enforce them.</figcaption>
+</figure>
+<h3 id="tables">8.1 Tables and columns</h3>
+<div class="tw"><table>
+<caption><code>warehouse.fact_sales</code> &mdash; grain: one current row per (<code>order_id</code>, <code>line_id</code>)</caption>
+<thead><tr><th scope="col">Column</th><th scope="col">Type</th><th scope="col">Encoding</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>order_id</code></td><td>VARCHAR(64)</td><td>ZSTD</td><td>Business key part 1.</td></tr>
+<tr><td><code>line_id</code></td><td>INTEGER</td><td>AZ64</td><td>Business key part 2.</td></tr>
+<tr><td><code>order_timestamp</code></td><td>TIMESTAMP</td><td>AZ64</td><td>When the line was ordered (UTC, no offset).</td></tr>
+<tr><td><code>order_date</code></td><td>DATE</td><td>RAW</td><td><code>order_timestamp::DATE</code>; first sort-key column; joins <code>dim_date.date_value</code>.</td></tr>
+<tr><td><code>customer_id</code></td><td>BIGINT</td><td>RAW</td><td>DISTKEY and second sort-key column.</td></tr>
+<tr><td><code>product_id</code></td><td>BIGINT</td><td>AZ64</td><td>Product reference.</td></tr>
+<tr><td><code>quantity</code></td><td>INTEGER</td><td>AZ64</td><td>Units.</td></tr>
+<tr><td><code>unit_price</code>, <code>discount_amount</code></td><td>DECIMAL(18,2)</td><td>AZ64</td><td>USD per unit; line-level discount.</td></tr>
+<tr><td><code>gross_amount</code></td><td>DECIMAL(38,2)</td><td>AZ64</td><td><code>quantity::DECIMAL(18,0) * unit_price</code>.</td></tr>
+<tr><td><code>net_amount</code></td><td>DECIMAL(38,2)</td><td>AZ64</td><td><code>gross_amount - discount_amount</code> (computed from the same expression).</td></tr>
+<tr><td><code>updated_at</code></td><td>TIMESTAMP</td><td>AZ64</td><td>Source version clock of the accepted snapshot.</td></tr>
+<tr><td><code>loaded_at</code></td><td>TIMESTAMP</td><td>AZ64</td><td><code>GETDATE()</code> of the transaction that last wrote the row.</td></tr>
+<tr><td><code>batch_id</code></td><td>VARCHAR(64)</td><td>ZSTD</td><td>Batch that last inserted/updated the row; joins <code>etl.load_history</code>.</td></tr>
+</tbody></table></div>
+<div class="tw"><table>
+<caption>Dimensions and ledger</caption>
+<thead><tr><th scope="col">Table</th><th scope="col">Columns</th><th scope="col">Grain / semantics</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>warehouse.dim_customer</code></th><td><code>customer_id</code> BIGINT, <code>customer_name</code> VARCHAR(200), <code>customer_region</code> VARCHAR(100), <code>source_updated_at</code> TIMESTAMP</td><td>One row per <code>customer_id</code>; Type 1 (latest attributes only, no history).</td></tr>
+<tr><th scope="row"><code>warehouse.dim_product</code></th><td><code>product_id</code>, <code>product_name</code> VARCHAR(200), <code>category</code> VARCHAR(100), <code>source_updated_at</code></td><td>One row per <code>product_id</code>; Type 1.</td></tr>
+<tr><th scope="row"><code>warehouse.dim_date</code></th><td><code>date_key</code> INTEGER (YYYYMMDD), <code>date_value</code> DATE, <code>calendar_year</code>, <code>calendar_quarter</code>, <code>month_number</code>, <code>day_of_month</code>, <code>day_of_week</code>, <code>iso_week_number</code> (SMALLINT), <code>month_name</code>, <code>day_name</code> VARCHAR(9), <code>is_weekend</code> BOOLEAN (RAW)</td><td>One row per <em>observed</em> date. Sparse: only dates present in some batch exist. <code>day_of_week</code> is <code>DATE_PART(dow)</code> (0 = Sunday); <code>is_weekend</code> is dow in (0, 6).</td></tr>
+<tr><th scope="row"><code>etl.load_history</code></th><td><code>batch_id</code> VARCHAR(64), <code>source_uri</code> VARCHAR(2048), <code>loaded_count</code> BIGINT, <code>loaded_at</code> TIMESTAMP</td><td>One row per successfully committed batch. See <a href="#ledger">ledger semantics</a>.</td></tr>
+<tr><th scope="row"><code>staging.sales</code></th><td>The 13 contract columns, all <code>NOT NULL</code></td><td>Template only. Each load creates <code>CREATE TEMP TABLE stage_sales (LIKE staging.sales)</code> in its own session.</td></tr>
+</tbody></table></div>
+<p>No primary-key or foreign-key constraints are declared. Redshift treats them as informational and the loader does not rely on them; <code>sql/quality/checks.sql</code> verifies uniqueness and references after the fact.</p>
+</section>
+
+<section id="elt">
+<h2 id="elt-h">9. The ELT procedure: conflicts, deduplication and newer versions</h2>
+<p><code>etl.load_sales(p_batch_id VARCHAR, p_source_uri VARCHAR)</code> is a PL/pgSQL stored procedure. It performs <strong>no explicit COMMIT, TRUNCATE or stage DROP</strong>: it runs inside the caller's transaction, so any <code>RAISE EXCEPTION</code> rolls back the COPY and every merge. Its working set is the session-local table <code>stage_sales</code> that the worker created and filled in the same transaction.</p>
+<h3 id="elt-steps">9.1 Ordered steps</h3>
+<div class="tw"><table>
+<caption>Procedure phases in execution order</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col">Behavior</th><th scope="col">Failure message (abridged)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Argument checks</td><td><code>batch_id</code> must be 64 lowercase hex; <code>source_uri</code> must match <code>^s3://[^/]+/.+$</code> and be &le; 2048 chars.</td><td>batch_id must be 64 lowercase hexadecimal characters / source_uri must be an object s3:// URI</td></tr>
+<tr><td>2</td><td>Lock</td><td><code>LOCK TABLE etl.load_history;</code> &mdash; the first warehouse lock, so the replay check, merges and ledger write are serialised across writers.</td><td>(blocks; no message)</td></tr>
+<tr><td>3</td><td>Replay check</td><td>Look up <code>batch_id</code>. Same URI: <code>RAISE INFO</code> and <code>RETURN</code> (no-op). Different URI: error.</td><td>batch_id already exists with a different source_uri</td></tr>
+<tr><td>4</td><td>Nonempty stage</td><td><code>COUNT(*) &gt; 0</code>.</td><td>stage_sales is empty</td></tr>
+<tr><td>5</td><td>Row quality</td><td>Blank text, non-positive ids, negative quantity/price/discount, discount &gt; <code>quantity * unit_price</code>, <code>updated_at &lt; order_timestamp</code>.</td><td>stage_sales contains a row that violates retail sales quality rules</td></tr>
+<tr><td>6</td><td>Stage-vs-stage conflicts</td><td>Self-joins on equal <code>updated_at</code> with different content: per order line (all ten other attributes), per customer (name/region), per product (name/category).</td><td>conflicting order-line / customer / product snapshots with the same updated_at</td></tr>
+<tr><td>7</td><td>Stage-vs-stored conflicts</td><td>Equal <code>updated_at</code> to the stored fact (timestamp, customer, product, quantity, price, discount), customer dimension or product dimension but different content.</td><td>stage_sales conflicts with a stored ... at the same updated_at</td></tr>
+<tr><td>8</td><td>Customer dimension</td><td>UPDATE where the staged latest version is strictly newer than <code>source_updated_at</code>; INSERT missing keys.</td><td>&mdash;</td></tr>
+<tr><td>9</td><td>Product dimension</td><td>Same pattern.</td><td>&mdash;</td></tr>
+<tr><td>10</td><td>Date dimension</td><td>INSERT each distinct <code>order_timestamp::DATE</code> not already present.</td><td>&mdash;</td></tr>
+<tr><td>11</td><td>Fact update</td><td>UPDATE current rows where staged latest <code>updated_at</code> is strictly newer; capture <code>ROW_COUNT</code>.</td><td>&mdash;</td></tr>
+<tr><td>12</td><td>Fact insert</td><td>INSERT lines with no existing row; capture <code>ROW_COUNT</code>.</td><td>&mdash;</td></tr>
+<tr><td>13</td><td>Ledger</td><td>INSERT <code>(batch_id, source_uri, updates + inserts, GETDATE())</code>.</td><td>&mdash;</td></tr>
+</tbody></table></div>
+<pre class="code" tabindex="0"><code>    -- This first warehouse lock serializes the ledger check, data changes, and
+    -- success record; without it, concurrent writers could both accept a batch.
+    LOCK TABLE etl.load_history;
+
+    -- A repeated batch and URI is an idempotent no-op; reusing its ID for a
+    -- different source is rejected to preserve the audit trail.
+    SELECT source_uri
+      INTO v_existing_uri
+      FROM etl.load_history
+     WHERE batch_id = p_batch_id;
+
+    IF v_existing_uri IS NOT NULL THEN
+        IF v_existing_uri &lt;&gt; p_source_uri THEN
+            RAISE EXCEPTION 'batch_id already exists with a different source_uri';
+        END IF;
+        RAISE INFO 'batch_id % was already loaded; replay is a no-op', p_batch_id;
+        RETURN;
+    END IF;
+
+    -- Require a nonempty, valid batch before any warehouse mutation so a bad</code></pre><p class="src">Excerpt from <a href="../sql/002_load_sales.sql">sql/002_load_sales.sql</a>, lines 26&ndash;45</p>
+
+<h3 id="elt-dedup">9.2 Deduplication and &ldquo;latest snapshot&rdquo; selection</h3>
+<p>A staged file may legitimately repeat a key: the same line at several versions, or the same snapshot twice. Each merge reduces the stage with a window function:</p>
+<pre class="code" tabindex="0"><code>    -- Reduce stage to its latest snapshot per order line. The remaining
+    -- ordering columns provide deterministic selection, while validation above
+    -- guarantees equal-updated_at rows cannot disagree on the line contents.
+    UPDATE warehouse.fact_sales AS target
+       SET order_timestamp = source.order_timestamp,
+           order_date = source.order_timestamp::DATE,
+           customer_id = source.customer_id,
+           product_id = source.product_id,
+           quantity = source.quantity,
+           unit_price = source.unit_price,
+           discount_amount = source.discount_amount,
+           gross_amount = source.quantity::DECIMAL(18,0) * source.unit_price,
+           net_amount = source.quantity::DECIMAL(18,0) * source.unit_price - source.discount_amount,
+           updated_at = source.updated_at,
+           loaded_at = GETDATE(),
+           batch_id = p_batch_id
+      FROM (
+            SELECT order_id, line_id, order_timestamp, customer_id, product_id,
+                   quantity, unit_price, discount_amount, updated_at
+              FROM stage_sales AS staged
+             QUALIFY ROW_NUMBER() OVER (
+                 PARTITION BY order_id, line_id
+                 ORDER BY updated_at DESC, order_timestamp DESC, customer_id DESC,
+                          customer_name DESC, customer_region DESC, product_id DESC,
+                          product_name DESC, category DESC, quantity DESC, unit_price DESC,
+                          discount_amount DESC
+             ) = 1
+      ) AS source
+     WHERE target.order_id = source.order_id
+       AND target.line_id = source.line_id
+       AND source.updated_at &gt; target.updated_at;
+    -- Counts below reflect changed/new current rows, not all staged snapshots:
+    -- stale rows and exact replays are intentionally ignored.
+    GET DIAGNOSTICS v_update_count = ROW_COUNT;</code></pre><p class="src">Excerpt from <a href="../sql/002_load_sales.sql">sql/002_load_sales.sql</a>, lines 264&ndash;297</p>
+<p><code>QUALIFY ROW_NUMBER() OVER (PARTITION BY key ORDER BY updated_at DESC, ...) = 1</code> keeps the newest version. The remaining <code>ORDER BY</code> columns exist only to make the choice repeatable if rows tie on <code>updated_at</code>; the earlier conflict checks guarantee that ties are <em>identical</em>, so the tie-break can never choose between different business values.</p>
+<div class="note"><p><strong>Why reject rather than pick?</strong> Two different versions with the same timestamp cannot be ordered. Rejecting the whole load forces the producer to fix the data; silently preferring, say, the larger quantity would invent a business rule.</p></div>
+
+<h3 id="elt-example">9.3 Worked example</h3>
+<p>Assume the fact table already holds <code>(ORD-7,1)</code> with <code>updated_at = 10:02</code>, quantity 2, price 100.00, discount 10.00 (gross 200.00, net 190.00), and <code>(ORD-8,1)</code> with <code>updated_at = 10:30</code>. A batch stages:</p>
+<div class="tw"><table>
+<caption>Staged rows and their fate</caption>
+<thead><tr><th scope="col">Staged row</th><th scope="col"><code>updated_at</code></th><th scope="col">Content</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td>A: ORD-7 / 1</td><td>10:05</td><td>qty 3, price 100.00, discount 10.00</td><td>Newest staged version and newer than stored 10:02 &rarr; <strong>updated</strong>: gross 300.00, net 290.00, new <code>batch_id</code>/<code>loaded_at</code>.</td></tr>
+<tr><td>B: ORD-7 / 1</td><td>10:01</td><td>qty 1</td><td>Loses <code>ROW_NUMBER</code> to A; ignored.</td></tr>
+<tr><td>C: ORD-7 / 2</td><td>10:00</td><td>qty 1, price 50.00, discount 0.00</td><td>No existing line &rarr; <strong>inserted</strong>: gross 50.00, net 50.00.</td></tr>
+<tr><td>D: ORD-7 / 2</td><td>10:00</td><td>identical to C</td><td>Harmless duplicate; collapsed with C.</td></tr>
+<tr><td>E: ORD-8 / 1</td><td>09:00</td><td>any</td><td>Older than stored 10:30; not applied.</td></tr>
+</tbody></table></div>
+<p>Result: one update, one insert, <code>loaded_count = 2</code> &mdash; not 5 (the staged rows). Had B been sent with the same <code>updated_at</code> as A but a different quantity, step 6 would have raised and rolled back everything, including C. Re-submitting the same batch afterwards returns at step 3 with an INFO notice.</p>
+
+<h3 id="type1">9.4 Type 1 dimension handling</h3>
+<p>Customer and product attributes keep only the latest version per natural key. The dimension's clock is the <em>fact line's</em> <code>updated_at</code>: the dimension is updated only when the newest staged value for that key is strictly newer than <code>source_updated_at</code>. Consequences: old facts show current labels (see the <code>sales_detail</code> view); an out-of-order older snapshot cannot revert a name; equal-time conflicting names are rejected, including against what is stored.</p>
+<pre class="code" tabindex="0"><code>    UPDATE warehouse.dim_customer
+       SET customer_name = source.customer_name,
+           customer_region = source.customer_region,
+           source_updated_at = source.updated_at
+      FROM (
+            SELECT customer_id, customer_name, customer_region, updated_at
+              FROM stage_sales AS staged
+             QUALIFY ROW_NUMBER() OVER (
+                 PARTITION BY customer_id
+                 ORDER BY updated_at DESC, customer_name DESC, customer_region DESC
+             ) = 1
+      ) AS source
+     WHERE warehouse.dim_customer.customer_id = source.customer_id
+       AND source.updated_at &gt; warehouse.dim_customer.source_updated_at;
+</code></pre><p class="src">Excerpt from <a href="../sql/002_load_sales.sql">sql/002_load_sales.sql</a>, lines 171&ndash;185</p>
+
+<h3 id="ledger">9.5 Ledger semantics (<code>etl.load_history</code>)</h3>
+<ul>
+<li><strong>Written last, atomically.</strong> A row exists only if every earlier statement in the same transaction succeeded.</li>
+<li><strong>One row per batch</strong> (enforced by the lock and the replay check, not a constraint). <code>sql/quality/checks.sql</code> detects duplicates.</li>
+<li><code>loaded_count</code> is <em>facts inserted or updated</em>, not stage rows, not rows copied. A valid batch whose lines are all stale or duplicates records <code>0</code>.</li>
+<li><code>source_uri</code> is the original upload URI without the version; the version is embedded in <code>batch_id</code> only.</li>
+<li>It is not a COPY attempt log: failed attempts leave no row. Failure evidence is in Step Functions, the Data API error, and (where permitted) <code>SYS_LOAD_ERROR_DETAIL</code>.</li>
+<li>The lock requires table ownership or superuser. Ordinary SELECT/INSERT grants are insufficient, which matters when moving to a least-privilege loader (<a href="#iam">IAM and database identity</a>).</li>
+<li>Throughput consequence: writers are serialised, so write throughput is bounded by transaction duration.</li>
+</ul>
+<pre class="code" tabindex="0"><code>    -- Record success last so the ledger and data changes commit atomically.
+    -- loaded_count measures fact rows inserted or updated, not stage row count.
+    INSERT INTO etl.load_history (batch_id, source_uri, loaded_count, loaded_at)
+    VALUES (p_batch_id, p_source_uri, v_update_count + v_insert_count, GETDATE());
+END;</code></pre><p class="src">Excerpt from <a href="../sql/002_load_sales.sql">sql/002_load_sales.sql</a>, lines 330&ndash;334</p>
+</section>
+
+<section id="reporting">
+<h2 id="reporting-h">10. Reporting views, analytical SQL and pitfalls</h2>
+<p><code>sql/003_reporting.sql</code> creates four ordinary (non-materialised, non-late-binding) views. They are consistent immediately after a successful load and cost a full computation per query.</p>
+<div class="tw"><table>
+<caption>Reporting views</caption>
+<thead><tr><th scope="col">View</th><th scope="col">Grain</th><th scope="col">Key columns</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>reporting.sales_detail</code></th><td>One row per fact line</td><td>Fact measures plus calendar (<code>calendar_year</code>, <code>calendar_quarter</code>, <code>month_number</code>, <code>month_name</code>), customer (<code>customer_name</code>, <code>customer_region</code>) and product (<code>product_name</code>, <code>category</code>) attributes.</td><td>Inner joins to all three dimensions: a fact missing a dimension row disappears from the view. Labels are current Type 1 values.</td></tr>
+<tr><th scope="row"><code>reporting.daily_sales</code></th><td>One row per date that has sales</td><td><code>order_date</code>, <code>line_count</code>, <code>order_count</code>, <code>customer_count</code>, <code>units_sold</code>, <code>gross_sales</code>, <code>discounts</code>, <code>net_revenue</code></td><td>Zero-sales dates are omitted, not zero-filled. Distinct counts are per day and not additive.</td></tr>
+<tr><th scope="row"><code>reporting.monthly_sales_trend</code></th><td>One row per observed month</td><td><code>sales_month</code>, measures, <code>prior_month_revenue</code>, <code>month_over_month_revenue_change</code></td><td><code>LAG</code> over observed months, with a <code>DATEDIFF(month, ...) = 1</code> guard.</td></tr>
+<tr><th scope="row"><code>reporting.customer_cohort_retention</code></th><td>One row per (cohort month, months since cohort) with activity</td><td><code>cohort_month</code>, <code>month_number</code>, <code>customers_in_cohort</code>, <code>retained_customers</code>, <code>retention_rate</code></td><td>Cohort = first observed purchase month. Activity counted once per customer-month.</td></tr>
+</tbody></table></div>
+<pre class="code" tabindex="0"><code>CREATE OR REPLACE VIEW reporting.monthly_sales_trend AS
+WITH monthly AS (
+    SELECT DATE_TRUNC('month', order_date)::DATE AS sales_month,
+           SUM(gross_amount) AS gross_sales,
+           SUM(discount_amount) AS discounts,
+           SUM(net_amount) AS net_revenue,
+           COUNT(DISTINCT order_id) AS order_count,
+           COUNT(DISTINCT customer_id) AS customer_count,
+           SUM(quantity) AS units_sold
+      FROM warehouse.fact_sales
+     GROUP BY DATE_TRUNC('month', order_date)::DATE
+),
+with_previous AS (
+    SELECT monthly.*,
+           LAG(sales_month) OVER (ORDER BY sales_month) AS prior_observed_month,
+           LAG(net_revenue) OVER (ORDER BY sales_month) AS prior_observed_revenue
+      FROM monthly
+),
+with_calendar_previous AS (
+    SELECT with_previous.*,
+           CASE
+               WHEN DATEDIFF(month, prior_observed_month, sales_month) = 1
+                   THEN prior_observed_revenue
+               ELSE NULL
+           END AS prior_month_revenue
+      FROM with_previous
+)
+SELECT sales_month,
+       gross_sales,
+       discounts,
+       net_revenue,
+       order_count,
+       customer_count,
+       units_sold,
+       prior_month_revenue,
+       CASE
+           -- A missing prior calendar month or zero prior revenue has no
+           -- meaningful percentage denominator.
+           WHEN prior_month_revenue IS NULL OR prior_month_revenue = 0 THEN NULL
+           ELSE (net_revenue - prior_month_revenue) / prior_month_revenue
+       END AS month_over_month_revenue_change
+  FROM with_calendar_previous;
+
+-- A cohort is the customer's first observed purchase month. Activity is
+-- distinct by customer and month, so multiple order lines do not inflate
+-- retention; only months with observed activity produce rows. Month zero is</code></pre><p class="src">Excerpt from <a href="../sql/003_reporting.sql">sql/003_reporting.sql</a>, lines 56&ndash;101</p>
+<p>The calendar-distance guard is the important idea: <code>LAG</code> returns the previous <em>observed</em> row, which after an empty month is two or more months back. Comparing that to the current month and calling it &ldquo;month over month&rdquo; would be wrong, so <code>prior_month_revenue</code> is <code>NULL</code> unless the distance is exactly one month, and the percentage is <code>NULL</code> for the first month, after any gap, and when the prior revenue is zero.</p>
+
+<h3 id="sql-examples">10.1 Analytical SQL examples <span class="tag sug">Suggested</span></h3>
+<p>These examples are written for this schema. They are illustrative and have <strong>not</strong> been executed against a live Redshift cluster by this handbook; test them in your environment. To use the high-priority reporting WLM queue, run <code>SET query_group TO 'reporting';</code> in the <em>same session</em> as the query &mdash; for example in a SQL editor or BI connection that keeps one session (a session setting, not a security control). <code>main.py query</code>, if you use it, issues each SQL file statement as a separate <code>execute_statement</code> call with no shared <code>SessionId</code>, so a <code>SET</code> followed by a <code>SELECT</code> there does not carry the query group (or result-cache setting) to the <code>SELECT</code>.</p>
+<h4>Revenue by region and category for a quarter</h4>
+<pre class="code" tabindex="0"><code>SELECT calendar_year, calendar_quarter, customer_region, category,
+       SUM(net_amount) AS net_revenue,
+       SUM(quantity)   AS units
+  FROM reporting.sales_detail
+ WHERE order_date &gt;= DATE '2025-01-01'
+   AND order_date &lt;  DATE '2025-04-01'   -- range on the leading sort column
+ GROUP BY 1, 2, 3, 4
+ ORDER BY net_revenue DESC
+ LIMIT 20;</code></pre>
+<h4>Daily revenue with zero-filled calendar gaps</h4>
+<pre class="code" tabindex="0"><code>WITH RECURSIVE days (d) AS (
+    SELECT DATE '2025-01-01'
+    UNION ALL
+    SELECT DATEADD(day, 1, d)::DATE FROM days WHERE d &lt; DATE '2025-01-31'
+)
+SELECT days.d AS order_date,
+       COALESCE(s.net_revenue, 0) AS net_revenue,
+       COALESCE(s.order_count, 0) AS order_count
+  FROM days
+  LEFT JOIN reporting.daily_sales s ON s.order_date = days.d
+ ORDER BY days.d;</code></pre>
+<h4>Months with a valid month-over-month change</h4>
+<pre class="code" tabindex="0"><code>SELECT sales_month, net_revenue, prior_month_revenue,
+       ROUND(month_over_month_revenue_change * 100, 2) AS pct_change
+  FROM reporting.monthly_sales_trend
+ WHERE month_over_month_revenue_change IS NOT NULL
+ ORDER BY sales_month;</code></pre>
+<h4>Retention by months since first purchase</h4>
+<pre class="code" tabindex="0"><code>SELECT cohort_month,
+       MAX(customers_in_cohort) AS cohort_size,
+       SUM(CASE WHEN month_number = 1 THEN retained_customers END) AS retained_m1,
+       SUM(CASE WHEN month_number = 3 THEN retained_customers END) AS retained_m3
+  FROM reporting.customer_cohort_retention
+ GROUP BY cohort_month
+ ORDER BY cohort_month;</code></pre>
+<h3 id="report-pitfalls">10.2 Pitfalls</h3>
+<ul>
+<li><strong>Calendar gaps.</strong> <code>dim_date</code> and <code>daily_sales</code> are sparse. Averaging <code>net_revenue</code> across <code>daily_sales</code> rows divides by <em>observed</em> days, overstating the true daily average. Zero-fill against a generated calendar (as above) when you need it. A missing month yields <code>NULL</code> month-over-month, which is correct, not an error.</li>
+<li><strong>Non-additive distinct counts.</strong> Summing <code>customer_count</code> or <code>order_count</code> across days double counts. Order lines carry their own timestamps (the sample generator advances a minute per line), so one order can legitimately appear on two dates. Re-aggregate from <code>fact_sales</code> for a larger window.</li>
+<li><strong>Cohort drift.</strong> A cohort is the first purchase month <em>observed in current facts</em>. Late-arriving older orders, or a correction that moves a line's <code>order_timestamp</code>, can move a customer to an earlier cohort and change historical retention. Customers whose true first purchase pre-dates loaded data are mis-assigned to their first loaded month.</li>
+<li><strong>Cohort sparsity.</strong> Rows exist only for months with activity. A missing <code>month_number</code> means zero retained customers <em>or</em> no data yet loaded; do not read it as a measured zero without checking load coverage. The denominator is always the whole cohort.</li>
+<li><strong>Type 1 labels.</strong> <code>sales_detail</code> relabels history when a customer's region changes. For &ldquo;region at time of sale&rdquo; analysis you need Type 2 history, which this model does not have.</li>
+<li><strong>Silent drops.</strong> Inner joins in <code>sales_detail</code> and <code>daily_sales</code> hide facts lacking a dimension row; run the quality checks.</li>
+<li><strong>Week numbers.</strong> <code>iso_week_number</code> is filled from <code>DATE_PART(week, ...)</code> while <code>calendar_year</code> is the Gregorian year; around 1 January the two can disagree. Verify on boundary dates before publishing weekly reports.</li>
+<li><strong>Cost.</strong> Views recompute on each query. Filter by <code>order_date</code> ranges, select needed columns and benchmark before building dashboards on the cohort view over large history.</li>
+</ul>
+</section>
+<section id="physical">
+<h2 id="physical-h">11. Physical design: distribution, sort keys, compression and WLM</h2>
+<p>Every physical choice here is an <em>initial, reviewable hypothesis</em>. None was benchmarked; the repository states this repeatedly, and so does this handbook. The measurement workflow lives in <code>docs/performance.md</code> and <code>sql/performance/</code>.</p>
+<div class="tw"><table>
+<caption>Distribution and sort settings, with rationale</caption>
+<thead><tr><th scope="col">Table</th><th scope="col">DIST</th><th scope="col">SORT</th><th scope="col">Why</th><th scope="col">Watch for</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>staging.sales</code></th><td>AUTO</td><td>none</td><td>Template only; the working copy is a TEMP table created with <code>LIKE</code>.</td><td>&mdash;</td></tr>
+<tr><th scope="row"><code>dim_customer</code></th><td>ALL</td><td>none</td><td>Presumed small lookup joined to every fact scan; replication avoids redistribution.</td><td>A very large customer dimension multiplies storage and load work on every node.</td></tr>
+<tr><th scope="row"><code>dim_product</code></th><td>AUTO</td><td>none</td><td>Cardinality and growth are less certain; let Redshift choose and adapt.</td><td>Benchmark an explicit style before overriding.</td></tr>
+<tr><th scope="row"><code>dim_date</code></th><td>ALL</td><td><code>date_value</code></td><td>Tiny calendar lookup; sorted for range lookups.</td><td>&mdash;</td></tr>
+<tr><th scope="row"><code>fact_sales</code></th><td>KEY(<code>customer_id</code>)</td><td>compound (<code>order_date</code>, <code>customer_id</code>)</td><td>Colocates customer joins/aggregations; leading date column favours time-window reporting, then customer.</td><td>Slice skew when customer volume is very uneven; compound keys help prefix predicates only. Inspect <code>SVV_TABLE_INFO</code> (<code>skew_rows</code>, <code>unsorted</code>, <code>stats_off</code>).</td></tr>
+<tr><th scope="row"><code>etl.load_history</code></th><td>ALL</td><td><code>batch_id</code></td><td>Small ledger looked up by <code>batch_id</code>.</td><td>Ledger growth over the replay horizon.</td></tr>
+</tbody></table></div>
+<h3 id="compression">11.1 Compression</h3>
+<p><strong>Explicit encodings</strong> are used instead of <code>ENCODE AUTO</code>: <code>AZ64</code> for numeric, date and timestamp columns; <code>ZSTD</code> for variable-length text; <code>RAW</code> (uncompressed) for the fact's leading sort-key columns <code>order_date</code> and <code>customer_id</code> and for the boolean <code>dim_date.is_weekend</code>. Encodings never change values, only storage and scan cost. <code>sql/performance/compression.sql</code> runs <code>ANALYZE COMPRESSION</code> on the staging template, both dimensions and the fact; this reports recommendations and <em>does not alter tables</em>. Changing an encoding in production is a rebuild-and-cutover exercise that needs headroom and measurement.</p>
+<h3 id="wlm">11.2 Workload management (actual order)</h3>
+<p>Terraform builds <code>local.wlm_json_configuration</code> and sets it as the <code>wlm_json_configuration</code> parameter. The <strong>order of entries matters</strong>: workload-specific queues precede the ungrouped catch-all, and the short-query queue is the final, separate entry.</p>
+<pre class="code" tabindex="0"><code>  wlm_json_configuration = jsonencode([
+    {
+      auto_wlm            = true
+      query_group         = ["etl"]
+      priority            = "normal"
+      concurrency_scaling = "off"
+      rules = [{
+        rule_name = "abort_long_etl"
+        predicate = [{
+          metric_name = "query_execution_time"
+          operator    = "&gt;"
+          value       = 3600
+        }]
+        action = "abort"
+      }]
+    },
+    {
+      auto_wlm            = true
+      query_group         = ["reporting"]
+      priority            = "high"
+      concurrency_scaling = "off"
+      rules = [{
+        rule_name = "abort_long_report"
+        predicate = [{
+          metric_name = "query_execution_time"
+          operator    = "&gt;"
+          value       = 3600
+        }]
+        action = "abort"
+      }]
+    },
+    {
+      auto_wlm            = true
+      priority            = "normal"
+      concurrency_scaling = "off"
+    },
+    {
+      short_query_queue = true
+    }
+  ])</code></pre><p class="src">Excerpt from <a href="../infrastructure/versions.tf">infrastructure/versions.tf</a>, lines 50&ndash;89</p>
+<div class="tw"><table>
+<caption>Queues in configured order</caption>
+<thead><tr><th scope="col">Pos.</th><th scope="col">Selector</th><th scope="col">Auto WLM</th><th scope="col">Priority</th><th scope="col">Concurrency scaling</th><th scope="col">Monitoring rule</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>query_group = etl</code></td><td>yes</td><td>normal</td><td>off</td><td><code>abort_long_etl</code>: abort when <code>query_execution_time &gt; 3600</code> (seconds)</td></tr>
+<tr><td>2</td><td><code>query_group = reporting</code></td><td>yes</td><td>high</td><td>off</td><td><code>abort_long_report</code>: abort at the same 3600 s</td></tr>
+<tr><td>3</td><td>(none: default queue)</td><td>yes</td><td>normal</td><td>off</td><td>none</td></tr>
+<tr><td>4</td><td><code>short_query_queue = true</code></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>Short-query acceleration</td></tr>
+</tbody></table></div>
+<p><strong>Why.</strong> Loads should not be starved by dashboards and dashboards should win under contention, hence <code>high</code> for reporting and a separate ETL queue. The worker's first batch statement is <code>SET query_group TO 'etl'</code>; reporting identities must set <code>reporting</code> themselves. Query groups are labels, not security boundaries: any session can relabel itself. The 3600 s thresholds are policy ceilings, <em>not</em> measured limits, and the project's own docs note that query-monitoring aborts do not stop COPY or VACUUM/ANALYZE. Concurrency scaling is off everywhere and must be enabled deliberately with usage limits. Companion parameters: <code>require_ssl = true</code>, <code>enable_user_activity_logging = true</code>, parameter-group family <code>redshift-1.0</code>. Parameter changes can need new sessions or a reboot; check pending-apply status after deployment.</p>
+<div class="note"><p><strong>Measured limits:</strong> none. No query latency, throughput, spill, skew or concurrency measurement exists in this repository. Treat every figure in this section as a starting configuration to validate against your own workload.</p></div>
+<h3 id="perf-sql">11.3 Performance SQL files</h3>
+<ul>
+<li><code>diagnostics.sql</code> (6 statements): last 100 queries from <code>sys_query_history</code> over seven days; <code>svv_table_info</code> health for the three non-reporting schemas; <code>stv_wlm_query_state</code> queue state; per-slice rows for one query from <code>svl_query_report</code> (replace the placeholder <code>query = 0</code>); two <code>EXPLAIN</code>s on the fact (customer aggregate and a customer-region join).</li>
+<li><code>maintenance.sql</code> (4 statements): <code>ANALYZE</code> for the fact (<code>PREDICATE COLUMNS</code>) and three dimensions; a <em>commented</em> targeted <code>VACUUM SORT ONLY</code>. Redshift vacuums automatically; <code>VACUUM</code> cannot run in a transaction block and must never be part of the load batch.</li>
+<li><code>compression.sql</code> (4 statements): the <code>ANALYZE COMPRESSION</code> advice described above.</li>
+</ul>
+</section>
+
+<section id="access">
+<h2 id="access-h">12. Database roles and the managed-admin caveat</h2>
+<p><code>sql/access/roles.sql</code> is deliberately <strong>not</strong> part of bootstrap (the numbered-file glob does not match a sub-directory). It is 17 statements run once, manually, by an administrator. <code>CREATE ROLE</code> has no <code>IF NOT EXISTS</code>, so do not rerun it blindly.</p>
+<div class="tw"><table>
+<caption>Granted privileges</caption>
+<thead><tr><th scope="col">Role</th><th scope="col">Grants</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>retail_loader</code></th><td>USAGE on <code>staging</code>, <code>etl</code>, <code>warehouse</code>; SELECT on <code>staging.sales</code>; EXECUTE on <code>etl.load_sales(VARCHAR, VARCHAR)</code>; SELECT/INSERT/UPDATE on both dimensions and the fact; SELECT/INSERT on <code>dim_date</code> and <code>etl.load_history</code>.</td></tr>
+<tr><th scope="row"><code>retail_reader</code></th><td>USAGE on <code>reporting</code>; SELECT on the four reporting views only &mdash; not on base facts, dimensions, ledger or staging. This relies on the views being owned by a privileged owner; verify in your environment.</td></tr>
+</tbody></table></div>
+<div class="warn"><p><strong>Initial admin secret caveat.</strong> The deployed worker, and the CLI instructions, use the cluster's <em>managed master secret</em> (<code>master_password_secret_arn</code>). That identity is a Redshift superuser, so it can bootstrap and load, but it also means the worker's IAM policy grants <code>secretsmanager:GetSecretValue</code> on an administrator credential. Before production: create a dedicated loader database user, grant it <code>retail_loader</code>, <strong>transfer ownership of <code>etl.load_history</code></strong> to it (the exclusive <code>LOCK TABLE</code> requires ownership or superuser; ordinary grants do not suffice), create a secret for it, change the worker's secret ARN and IAM together, and revoke the master-secret permission from the worker role. Verify procedure execution and lock behaviour on your Redshift version before removing the admin path. These steps are <span class="tag sug">suggested</span>; nothing in the repository performs them.</p></div>
+<p>AWS IAM (who may call the Data API and read which secret) and database grants (what that database user may touch) are independent permission planes. <code>redshift-data:*</code> actions in the worker policy are granted on <code>Resource: "*"</code>, so the secret ARN and the database role are what actually bound the identity.</p>
+</section>
+
+<section id="terraform">
+<h2 id="terraform-h">13. Terraform: resource ownership, variables and outputs</h2>
+<p>All infrastructure sits in <code>infrastructure/</code>. Providers: <code>hashicorp/aws ~&gt; 5.0</code>, <code>hashicorp/archive ~&gt; 2.4</code>, <code>hashicorp/random ~&gt; 3.6</code>; Terraform <code>&gt;= 1.5.0</code>. The committed lock file pins aws 5.100.0, archive 2.8.1 and random 3.9.1. The provider applies <code>default_tags</code> (<code>Project</code>, <code>Environment</code>, <code>ManagedBy = Terraform</code>, plus <code>var.tags</code>). All names derive from <code>local.name = &quot;&lt;project&gt;-&lt;environment&gt;&quot;</code>.</p>
+<div class="tw"><table>
+<caption>Which file owns which resources</caption>
+<thead><tr><th scope="col">File</th><th scope="col">Owns</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>versions.tf</code></th><td><code>terraform</code> block, provider config, AZ / caller-identity / region data sources, <code>local.name</code>, <code>common_tags</code>, <code>log_exports</code> (connectionlog, userlog, useractivitylog) and the WLM JSON.</td></tr>
+<tr><th scope="row"><code>variables.tf</code></th><td>14 inputs with validation. (4 more live in <code>streaming.tf</code>.)</td></tr>
+<tr><th scope="row"><code>network.tf</code></th><td>VPC, two private subnets, one route table and associations, three security groups (Lambda, endpoints, Redshift) and six rule resources, S3 gateway endpoint and four interface endpoints (Step Functions, Redshift Data, Secrets Manager, CloudWatch Logs).</td></tr>
+<tr><th scope="row"><code>storage.tf</code></th><td><code>random_id</code> suffix, customer-managed KMS key + alias + policy, the data bucket and its ownership controls, public-access block, versioning, optional Object Lock, SSE-KMS configuration with bucket key, lifecycle, and bucket policy.</td></tr>
+<tr><th scope="row"><code>redshift.tf</code></th><td>Subnet group, parameter group, the cluster, logging configuration, three CloudWatch log groups for the exported logs.</td></tr>
+<tr><th scope="row"><code>iam.tf</code></th><td>Roles: dispatcher, worker, state machine, Redshift COPY; trust policies; basic-execution attachments; inline policies for each.</td></tr>
+<tr><th scope="row"><code>messaging.tf</code></th><td>Ingest queue, DLQ, queue policy permitting S3 to send, S3 bucket notification.</td></tr>
+<tr><th scope="row"><code>compute.tf</code></th><td>Two <code>archive_file</code> zips, Lambda log groups, dispatcher and worker functions, SQS event source mapping.</td></tr>
+<tr><th scope="row"><code>workflow.tf</code></th><td>State machine log group and definition.</td></tr>
+<tr><th scope="row"><code>monitoring.tf</code></th><td>Optional SNS topic and email subscription, eight alarms.</td></tr>
+<tr><th scope="row"><code>streaming.tf</code></th><td>Optional Kinesis stream, failure queue, stream-ingest role/policy/log group/function, Kinesis and MSK event source mappings, five alarms, three outputs, four variables.</td></tr>
+<tr><th scope="row"><code>outputs.tf</code></th><td>Seven outputs.</td></tr>
+<tr><th scope="row"><code>terraform.tfvars.example</code>, <code>.terraform.lock.hcl</code></th><td>Example inputs; provider selections (<a href="#file-index">generated/maintained, not hand-authored logic</a>).</td></tr>
+</tbody></table></div>
+<h3 id="variables">13.1 Variables (exact defaults and guards)</h3>
+<div class="tw"><table>
+<caption>Input variables</caption>
+<thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Validation / note</th></tr></thead>
+<tbody>
+<tr><td><code>aws_region</code></td><td>string</td><td><code>us-east-1</code></td><td>Region for everything, including endpoint service names.</td></tr>
+<tr><td><code>project</code></td><td>string</td><td><code>retail-warehouse</code></td><td><code>^[a-z][a-z0-9-]{1,19}$</code></td></tr>
+<tr><td><code>environment</code></td><td>string</td><td><code>prod</code></td><td><code>^[a-z][a-z0-9-]{1,11}$</code></td></tr>
+<tr><td><code>vpc_cidr</code></td><td>string</td><td><code>10.40.0.0/16</code></td><td>Valid CIDR with prefix /16 to /18; subnets are <code>cidrsubnet(cidr, 8, 0|1)</code>, i.e. /24 to /26.</td></tr>
+<tr><td><code>redshift_node_type</code></td><td>string</td><td><code>ra3.xlplus</code></td><td>One of <code>ra3.xlplus</code>, <code>ra3.4xlarge</code>, <code>ra3.16xlarge</code>.</td></tr>
+<tr><td><code>redshift_node_count</code></td><td>number</td><td><code>2</code></td><td>Integer &ge; 2.</td></tr>
+<tr><td><code>redshift_database</code></td><td>string</td><td><code>retail</code></td><td><code>^[a-z][a-z0-9_]{0,62}$</code></td></tr>
+<tr><td><code>redshift_master_username</code></td><td>string</td><td><code>retail_admin</code></td><td><code>^[a-z][a-z0-9_]{0,127}$</code>; password is Redshift-managed.</td></tr>
+<tr><td><code>enable_object_lock</code></td><td>bool</td><td><code>false</code></td><td>Opt-in, irreversible for protected versions.</td></tr>
+<tr><td><code>object_lock_retention_days</code></td><td>number</td><td><code>365</code></td><td>Positive integer; only used when Object Lock is enabled.</td></tr>
+<tr><td><code>snapshot_retention_days</code></td><td>number</td><td><code>7</code></td><td>1&ndash;35.</td></tr>
+<tr><td><code>log_retention_days</code></td><td>number</td><td><code>90</code></td><td>Must be a CloudWatch-supported value (1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653).</td></tr>
+<tr><td><code>alarm_email</code></td><td>string</td><td><code>""</code></td><td>Empty means no SNS topic; recipient must confirm the subscription.</td></tr>
+<tr><td><code>tags</code></td><td>map(string)</td><td><code>{}</code></td><td>Merged into tags.</td></tr>
+<tr><td><code>enable_kinesis</code></td><td>bool</td><td><code>false</code></td><td>Creates stream, failure queue, mapping, alarms.</td></tr>
+<tr><td><code>msk_cluster_arn</code></td><td>string</td><td><code>""</code></td><td>Empty or <code>arn:aws:kafka:&lt;region&gt;:&lt;12 digits&gt;:cluster/&lt;name&gt;/&lt;uuid&gt;</code>.</td></tr>
+<tr><td><code>msk_topic</code></td><td>string</td><td><code>sales</code></td><td>Kafka topic characters, 1&ndash;249, not <code>.</code> or <code>..</code>.</td></tr>
+<tr><td><code>msk_scram_secret_arn</code></td><td>string</td><td><code>""</code></td><td>Non-empty switches MSK authentication from IAM to SCRAM.</td></tr>
+</tbody></table></div>
+<p>The example <code>terraform.tfvars.example</code> sets the same values as the defaults, with streaming disabled and <code>alarm_email = ""</code>. Copy it to the git-ignored <code>terraform.tfvars</code>.</p>
+<h3 id="outputs">13.2 Outputs</h3>
+<div class="tw"><table>
+<caption>Outputs</caption>
+<thead><tr><th scope="col">Output</th><th scope="col">Value</th><th scope="col">Used by</th></tr></thead>
+<tbody>
+<tr><td><code>data_bucket</code></td><td>Data bucket name</td><td>Uploads, replay</td></tr>
+<tr><td><code>cluster_id</code></td><td>Cluster identifier (<code>&lt;name&gt;</code>)</td><td><code>REDSHIFT_CLUSTER_ID</code></td></tr>
+<tr><td><code>secret_arn</code></td><td>Managed admin secret ARN</td><td><code>REDSHIFT_SECRET_ARN</code></td></tr>
+<tr><td><code>copy_role_arn</code></td><td>COPY role ARN</td><td>Informational / diagnostics</td></tr>
+<tr><td><code>state_machine_arn</code></td><td>Workflow ARN</td><td><code>replay --state-machine-arn</code></td></tr>
+<tr><td><code>queue_url</code></td><td>Ingest queue URL</td><td>DLQ/queue operations</td></tr>
+<tr><td><code>database</code></td><td>Database name</td><td><code>REDSHIFT_DATABASE</code></td></tr>
+<tr><td><code>kinesis_stream_name</code>, <code>stream_ingest_function</code>, <code>kinesis_failure_queue_url</code> (in <code>streaming.tf</code>)</td><td>Stream name / function name / failure queue URL, or <code>null</code> when disabled</td><td>Producers, diagnostics</td></tr>
+</tbody></table></div>
+</section>
+<section id="network">
+<h2 id="network-h">14. Network: private, two Availability Zones, no HA claim</h2>
+<figure>
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="net-t net-d">
+<title id="net-t">Private VPC layout</title>
+<desc id="net-d">One VPC with two private subnets in two Availability Zones and a single shared route table. Lambda functions and Redshift attach to the subnets. An S3 gateway endpoint and four interface endpoints provide AWS API access. There is no internet gateway and no NAT gateway.</desc>
+<rect class="lane" x="10" y="10" width="940" height="310" rx="10"/><text class="t" x="24" y="32">VPC (var.vpc_cidr, default 10.40.0.0/16) &mdash; no internet gateway, no NAT gateway, no public subnet</text>
+<rect class="box" x="30" y="50" width="420" height="150" rx="8"/><text class="t" x="44" y="72">Private subnet 1 (AZ index 0, /24 by default)</text>
+<rect class="box" x="510" y="50" width="420" height="150" rx="8"/><text class="t" x="524" y="72">Private subnet 2 (AZ index 1, /24 by default)</text>
+<rect class="grn" x="60" y="90" width="170" height="50" rx="6"/><text x="145" y="120" text-anchor="middle">Dispatcher / worker ENIs</text>
+<rect class="grn" x="540" y="90" width="170" height="50" rx="6"/><text x="625" y="120" text-anchor="middle">Dispatcher / worker ENIs</text>
+<rect class="alt" x="250" y="90" width="180" height="50" rx="6"/><text x="340" y="112" text-anchor="middle">Interface endpoints</text><text class="s" x="340" y="128" text-anchor="middle">states, redshift-data,</text><text class="s" x="340" y="140" text-anchor="middle">secretsmanager, logs</text>
+<rect class="alt" x="730" y="90" width="180" height="50" rx="6"/><text x="820" y="112" text-anchor="middle">Interface endpoints</text><text class="s" x="820" y="128" text-anchor="middle">(same four, second AZ)</text>
+<rect class="grn" x="60" y="150" width="370" height="40" rx="6"/><text x="245" y="175" text-anchor="middle">Redshift cluster subnet group spans both subnets; cluster not multi-AZ</text>
+<rect class="box" x="30" y="220" width="900" height="44" rx="8"/><text x="480" y="247" text-anchor="middle">One route table shared by both subnets; S3 gateway endpoint route (prefix list) &mdash; the only non-local route</text>
+<text class="s" x="30" y="296">Security groups: Lambda (egress 443 to endpoint SG and S3 prefix list only); endpoints (ingress 443 from Lambda SG); Redshift (self-referencing only, plus 443 egress to S3).</text>
+</svg>
+<figcaption>Figure 6. Network layout summary.</figcaption>
+</figure>
+<ul>
+<li><strong>Two AZs, one shared route table.</strong> <code>aws_subnet.private</code> uses <code>count = 2</code> and the first two available AZs. Both subnets associate with one route table.</li>
+<li><strong>No public path.</strong> No internet gateway, NAT gateway or public subnet exists. AWS service calls use endpoints: an S3 <em>gateway</em> endpoint (no hourly charge) and four <em>interface</em> endpoints with private DNS (Step Functions, Redshift Data, Secrets Manager, CloudWatch Logs). The dispatcher needs <code>states</code> and logs; the worker needs <code>redshift-data</code>, <code>secretsmanager</code>, logs and S3. The SQS and Redshift triggers themselves are service-side and need no endpoint.</li>
+<li><strong>Security groups use only explicit rules.</strong> Each group declares <code>egress = []</code> to remove the default allow-all, then separate rule resources add what is needed. The Redshift group accepts only its own members, so <em>there is no client ingress</em>: BI tools need an approved private path and a deliberate rule that this repository does not ship.</li>
+<li><strong>Redshift.</strong> <code>publicly_accessible = false</code>, <code>enhanced_vpc_routing = true</code> (COPY traffic uses the S3 gateway endpoint), <code>require_ssl = true</code>.</li>
+</ul>
+<div class="warn"><p><strong>Do not read &ldquo;two AZs&rdquo; as high availability.</strong> The <code>redshift.tf</code> header now explicitly distinguishes multi-node from Multi-AZ: the <code>aws_redshift_cluster</code> resource sets no multi-AZ option and no AZ relocation; it is a standard <code>multi-node</code> cluster. The subnet group merely <em>permits</em> two AZs. Lambda ENIs and interface endpoints are spread across both. Recovery from an AZ-level failure is a snapshot-restore exercise whose RPO/RTO has not been measured. This handbook makes no multi-AZ availability claim.</p></div>
+</section>
+
+<section id="iam">
+<h2 id="iam-h">15. KMS, IAM and isolation</h2>
+<h3 id="kms">15.1 Encryption keys</h3>
+<div class="tw"><table>
+<caption>What is encrypted with what</caption>
+<thead><tr><th scope="col">Data</th><th scope="col">Key</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+<tr><th scope="row">S3 data bucket (all prefixes)</th><td>Customer-managed <code>alias/&lt;name&gt;-data</code></td><td>SSE-KMS default encryption with <em>bucket key</em> enabled. Rotation on; 30-day deletion window.</td></tr>
+<tr><th scope="row">Redshift cluster storage</th><td>Same customer-managed key</td><td>Key policy lets the Redshift service use it via <code>redshift.&lt;region&gt;.amazonaws.com</code> and create grants for AWS resources.</td></tr>
+<tr><th scope="row">Redshift-managed admin secret</th><td>Not configured by Terraform (service default)</td><td>No custom key ID is set on the secret.</td></tr>
+<tr><th scope="row">SQS queues (ingest, DLQ, failure queue)</th><td>SQS-managed SSE</td><td><code>sqs_managed_sse_enabled = true</code>.</td></tr>
+<tr><th scope="row">Kinesis stream</th><td>AWS-managed <code>alias/aws/kinesis</code></td><td>Chosen to avoid another customer-key policy; the stream role gets <code>kms:Decrypt</code> on it.</td></tr>
+</tbody></table></div>
+<p>The key policy delegates to account IAM (root principal) and adds the two Redshift service statements. Because the key is shared by S3 and Redshift, a mistaken key deletion or loss of access would make both data and snapshots unreadable &mdash; keep the 30-day window and protect key administration.</p>
+<h3 id="roles">15.2 IAM roles</h3>
+<div class="tw"><table>
+<caption>Roles and what each can do</caption>
+<thead><tr><th scope="col">Role</th><th scope="col">Trusted by</th><th scope="col">Allowed (from <code>iam.tf</code> / <code>streaming.tf</code>)</th><th scope="col">Deliberately not allowed</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>&lt;name&gt;-dispatcher</code></th><td>Lambda</td><td><code>states:StartExecution</code> on the one state machine; SQS receive/delete/change-visibility/get-attributes on the ingest queue; EC2 network-interface actions (<code>*</code>, required by Lambda VPC attach); basic logging.</td><td>No S3, KMS, Redshift or secret access.</td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-worker</code></th><td>Lambda</td><td>Data API <code>ExecuteStatement</code>, <code>BatchExecuteStatement</code>, <code>DescribeStatement</code> (<code>*</code>); <code>GetSecretValue</code> on the managed secret; <code>s3:GetObjectVersion</code> on <code>incoming/sales/*</code>; <code>s3:PutObject</code> on <code>snapshots/*</code> and <code>manifests/*</code>; KMS decrypt/encrypt/data-key/describe on the data key with <code>kms:ViaService = s3.&lt;region&gt;.amazonaws.com</code> and an encryption-context match on the bucket or its objects; ENI actions; logging.</td><td>No <code>CancelStatement</code>, no write to <code>incoming/</code>, no delete.</td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-state-machine</code></th><td>Step Functions, conditioned on account and this state machine's ARN</td><td><code>lambda:InvokeFunction</code> on the worker and its versions; CloudWatch log delivery.</td><td>Nothing else.</td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-redshift-copy</code></th><td>Redshift (attached to the cluster)</td><td><code>s3:ListBucket</code> restricted to prefixes <code>snapshots/*</code>, <code>manifests/*</code>; <code>GetBucketLocation</code>; <code>GetObject</code>/<code>GetObjectVersion</code> on those two prefixes; KMS decrypt/describe via S3 with encryption-context match.</td><td>No access to <code>incoming/</code>; no writes.</td></tr>
+<tr><th scope="row"><code>&lt;name&gt;-stream-ingest</code> (optional)</th><td>Lambda</td><td><code>s3:PutObject</code>/<code>GetObject</code> on <code>incoming/sales/kinesis/*</code> and <code>incoming/sales/kafka/*</code>; <code>kms:GenerateDataKey</code>/<code>Decrypt</code> via S3; Kinesis read and failure-queue send when Kinesis is enabled; MSK describe/bootstrap/network-interface permissions when MSK is configured; <code>kafka-cluster:*</code> connect/topic-read/group permissions on the named topic and group when using IAM; <code>GetSecretValue</code> and KMS decrypt on the SCRAM secret when using SCRAM.</td><td>No Redshift or Data API; no warehouse secret; no <code>snapshots/</code> or <code>manifests/</code>.</td></tr>
+</tbody></table></div>
+<h3 id="bucket-policy">15.3 Bucket policy</h3>
+<ul>
+<li><strong>Deny non-TLS</strong> (<code>aws:SecureTransport = false</code>) for all principals on the bucket and objects.</li>
+<li><strong>Deny delete</strong> of <code>incoming/sales/*</code> objects and versions for <em>all</em> principals, including administrators, until the policy is changed. Producers need <code>PutObject</code> only. Decommissioning therefore requires a reviewed policy edit.</li>
+<li>Public access fully blocked; ACLs disabled (<code>BucketOwnerEnforced</code>).</li>
+</ul>
+<h3 id="isolation">15.4 Isolation summary</h3>
+<p>COPY can read only snapshots and manifests; the worker can read raw versions but only writes derived prefixes; the dispatcher touches no data; the stream role can only add objects below its two prefixes. The initial worker uses the admin secret (<a href="#access">caveat above</a>), the single biggest gap to least privilege. <em>Source identity depends on the bucket, key and version</em>; producers with write access to a key can create new batches at will, so restrict producer roles to <code>PutObject</code> on <code>incoming/sales/</code> and the required KMS actions.</p>
+</section>
+
+<section id="alarms">
+<h2 id="alarms-h">16. Alarms, retention, cost and Object Lock</h2>
+<h3 id="alarm-table">16.1 Alarms</h3>
+<p>All alarms treat missing data as <em>not breaching</em>, so idle services stay quiet. Actions go to the SNS topic only when <code>alarm_email</code> is non-empty; otherwise alarms are visible in CloudWatch without notification. Each uses a 300 s period.</p>
+<div class="tw"><table>
+<caption>Complete alarm inventory</caption>
+<thead><tr><th scope="col">Alarm</th><th scope="col">Metric</th><th scope="col">Condition</th><th scope="col">Detects</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;name&gt;-sales-load-failed</code></td><td>AWS/States <code>ExecutionsFailed</code> Sum</td><td>&ge; 1, 1 period</td><td>Redshift failure, worker exception.</td></tr>
+<tr><td><code>&lt;name&gt;-sales-load-timed-out</code></td><td><code>ExecutionsTimedOut</code> Sum</td><td>&ge; 1</td><td>24 h workflow timeout (SQL may still run).</td></tr>
+<tr><td><code>&lt;name&gt;-dispatcher-errors</code></td><td>AWS/Lambda <code>Errors</code> Sum</td><td>&ge; 1</td><td>Unhandled dispatcher failure. <em>Not</em> poison messages (see <a href="#lambdas">dispatcher note</a>).</td></tr>
+<tr><td><code>&lt;name&gt;-worker-errors</code></td><td><code>Errors</code> Sum</td><td>&ge; 1</td><td>Worker exceptions (invalid identity, S3/Data API errors).</td></tr>
+<tr><td><code>&lt;name&gt;-ingest-dlq-messages</code></td><td>AWS/SQS <code>ApproximateNumberOfMessagesVisible</code> Max on DLQ</td><td>&gt; 0</td><td>Messages that exhausted 5 receives.</td></tr>
+<tr><td><code>&lt;name&gt;-ingest-backlog-age</code></td><td><code>ApproximateAgeOfOldestMessage</code> Max on ingest queue</td><td>&ge; 300 s</td><td>Stuck or repeatedly failing notifications.</td></tr>
+<tr><td><code>&lt;name&gt;-redshift-high-cpu</code></td><td>AWS/Redshift <code>CPUUtilization</code> Avg</td><td>&ge; 80, 3 periods</td><td>Sustained CPU (15 min).</td></tr>
+<tr><td><code>&lt;name&gt;-redshift-high-storage</code></td><td><code>PercentageDiskSpaceUsed</code> Max</td><td>&ge; 80, 3 periods</td><td>Capacity approach.</td></tr>
+<tr><td><code>&lt;name&gt;-stream-ingest-errors</code> (streaming)</td><td>Lambda <code>Errors</code> Sum</td><td>&ge; 1</td><td>Landing errors, either source.</td></tr>
+<tr><td><code>&lt;name&gt;-kinesis-iterator-age</code> (Kinesis)</td><td>Lambda <code>IteratorAge</code> Max</td><td>&ge; 300,000 ms</td><td>Consumer lag of five minutes.</td></tr>
+<tr><td><code>&lt;name&gt;-kinesis-failed-batches</code> (Kinesis)</td><td>SQS visible messages on failure queue</td><td>&gt; 0</td><td>Discarded batch metadata.</td></tr>
+<tr><td><code>&lt;name&gt;-stream-destination-delivery-errors</code> (Kinesis)</td><td>Lambda <code>DestinationDeliveryFailures</code> Sum</td><td>&ge; 1</td><td>Failure queue write failed.</td></tr>
+<tr><td><code>&lt;name&gt;-kafka-offset-lag</code> (MSK)</td><td>Lambda <code>OffsetLag</code> Max</td><td>&ge; 10,000 records, 2 periods</td><td>Record-count lag (not a time SLO).</td></tr>
+</tbody></table></div>
+<div class="warn"><p><strong>Not monitored by Terraform:</strong> missed S3 notifications; stale data (no freshness alarm); data-quality violations (run the quality check); Data API statements still running after a workflow timeout; MSK mapping state; KMS or snapshot health; cost. Add them to your own monitoring.</p></div>
+<h3 id="retention">16.2 Retention and lifecycle</h3>
+<div class="tw"><table>
+<caption>Retention settings</caption>
+<thead><tr><th scope="col">Item</th><th scope="col">Setting</th></tr></thead>
+<tbody>
+<tr><td>Ingest queue / DLQ / Kinesis failure queue</td><td>4 days / 14 days / 14 days</td></tr>
+<tr><td>Ingest queue visibility timeout, long poll</td><td>360 s, 20 s; <code>maxReceiveCount = 5</code></td></tr>
+<tr><td>Redshift automated snapshots</td><td><code>snapshot_retention_days</code> (default 7); a final snapshot named <code>&lt;name&gt;-final</code> is configured</td></tr>
+<tr><td>CloudWatch logs (Redshift exports, Step Functions, three Lambdas)</td><td><code>log_retention_days</code> (default 90). Step Functions logging is level ERROR without execution data.</td></tr>
+<tr><td>Kinesis stream</td><td>168 hours</td></tr>
+<tr><td>S3 objects and versions</td><td><strong>No expiry.</strong> The only lifecycle rule aborts incomplete multipart uploads after 7 days.</td></tr>
+<tr><td>KMS key deletion window</td><td>30 days</td></tr>
+</tbody></table></div>
+<h3 id="object-lock">16.3 Object Lock and prevent_destroy</h3>
+<p><code>enable_object_lock</code> is <code>false</code> by default. When true, the bucket is created with Object Lock and a <strong>COMPLIANCE</strong> default retention (<code>object_lock_retention_days</code>, default 365) applies to <em>every</em> object, including snapshots and manifests. Protected versions cannot be deleted early even by the root user, and turning the variable off later does not release them. Enable only after a legal/operational decision. Separately, the cluster has <code>lifecycle { prevent_destroy = true }</code>, so <code>terraform destroy</code> fails until that guard is deliberately removed.</p>
+<h3 id="cost">16.4 Cost drivers</h3>
+<p>No estimate is given because none was produced. The drivers are: at least two RA3 nodes running continuously (the dominant, idle-time cost); managed storage and snapshots; four interface endpoints (hourly plus per-GB) each placed in two subnets; CloudWatch log ingestion and retention (note <code>useractivitylog</code> can be verbose); KMS requests (reduced by the bucket key); Step Functions Standard state transitions (60-second polling); Lambda; SQS; and, if enabled, on-demand Kinesis and cross-VPC MSK networking. Object Lock and unlimited version retention increase S3 cost over time.</p>
+</section>
+<section id="cli">
+<h2 id="cli-h">17. The operator CLI (<code>main.py</code> and <code>warehouse/</code>)</h2>
+<p><code>main.py</code> is an <code>argparse</code> program with five required-subcommand modes. AWS access uses the normal boto3 credential chain (profile, environment, SSO, web identity); there is no <code>.env</code> loader and no embedded credential. Importing the <code>warehouse</code> package makes no AWS calls; <code>main.py</code> imports <code>boto3</code> at module load, so it must be installed even for <code>sample</code>.</p>
+<div class="tw"><table>
+<caption>Commands</caption>
+<thead><tr><th scope="col">Command</th><th scope="col">Arguments</th><th scope="col">Needs</th><th scope="col">Behavior</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>sample</code></th><td><code>--rows</code> (int, default 1000), <code>--output</code> (path, default <code>sales.jsonl</code>)</td><td>Nothing from AWS</td><td>Calls <code>generate_sales</code>; prints <code>Created N rows in PATH</code>. Non-positive rows raise <code>ValueError</code>.</td></tr>
+<tr><th scope="row"><code>bootstrap</code></th><td><code>--timeout</code> (seconds, default 900)</td><td>Credentials; <code>REDSHIFT_CLUSTER_ID</code>, <code>REDSHIFT_DATABASE</code>, <code>REDSHIFT_SECRET_ARN</code></td><td>Globs <code>sql/[0-9][0-9][0-9]_*.sql</code> beside <code>main.py</code> (not the shell's working directory), sorted; splits each file with <code>split_statements</code>; submits <em>each statement individually</em> via <code>ExecuteStatement</code>, printing <code>file: statement_id</code> and waiting for it. 15 statements: 10 + 1 + 4.</td></tr>
+<tr><th scope="row"><code>query</code></th><td><code>file</code>, <code>--timeout</code> (900), <code>--fail-on-rows</code> (flag)</td><td>Same four</td><td>Runs the file's statements sequentially. For statements with result sets, prints one JSON line per page (<code>columns</code> and typed <code>rows</code>) using the paginator for <code>GetStatementResult</code>, counting every row. With <code>--fail-on-rows</code>, after <em>all</em> statements ran, raises <code>RuntimeError</code> if any row was returned (violation-only SQL).</td></tr>
+<tr><th scope="row"><code>status</code></th><td><code>statement_id</code></td><td>Credentials and region only</td><td>Prints <code>DescribeStatement</code> as indented JSON.</td></tr>
+<tr><th scope="row"><code>replay</code></th><td><code>--bucket</code>, <code>--key</code>, <code>--version-id</code>, <code>--state-machine-arn</code> (all required)</td><td>Credentials and region</td><td>Recomputes <code>batch_id</code>, generates a fresh 32-hex attempt token, and starts an execution named <code>&lt;batch_id[:48]&gt;-&lt;attempt[:16]&gt;</code> with input <code>{bucket, key, version_id, batch_id, attempt_token}</code>; prints the execution ARN. It does not verify that the object or version exists.</td></tr>
+</tbody></table></div>
+<h3 id="cli-semantics">17.1 Timeouts, failures and exit status</h3>
+<ul>
+<li><code>--timeout</code> is <strong>per statement</strong>, not total. <code>wait_for_statement</code> polls <code>DescribeStatement</code> every 2 seconds against a <code>time.monotonic()</code> deadline (so wall-clock changes cannot extend it).</li>
+<li><code>FINISHED</code> returns; <code>FAILED</code>/<code>ABORTED</code> raise <code>RuntimeError</code> with the Redshift error; expiry raises <code>TimeoutError</code> saying the statement is still running and to use <code>status</code>. <strong>A local timeout never cancels the remote SQL</strong> (a unit test asserts <code>cancel_statement</code> is not called).</li>
+<li>Any uncaught exception ends the process with a traceback and a non-zero status; the first failing statement stops later ones.</li>
+<li>Because bootstrap runs statements separately, earlier successful DDL <em>persists</em> if a later statement fails. This is intentional and different from ingestion, which is one atomic transaction. Bootstrap is restartable but is not a migration tool.</li>
+<li>Results flow through the CLI as JSON text. For large exports use <code>UNLOAD</code> to encrypted S3 or a BI connection instead.</li>
+</ul>
+<h3 id="sqlsplit">17.2 SQL splitting (<code>warehouse/sql.py</code>)</h3>
+<p><code>split_statements(text)</code> is a lexical state machine, not a SQL parser. It tracks line comments, <em>nested</em> block comments, single- and double-quoted strings (with doubled-quote escapes) and dollar-quoted bodies (<code>$$...$$</code>, <code>$tag$...$tag$</code>), and splits only on top-level semicolons. This is what keeps the stored procedure in <code>002_load_sales.sql</code> as one statement. It raises <code>ValueError</code> for unterminated quotes, dollar quotes or block comments, and drops a trailing fragment that contains only comments. The data API ceiling on SQL size and the splitter's lack of understanding of other SQL dialect features (for example <code>E'...'</code> escapes) are limits to keep in mind.</p>
+</section>
+
+<section id="windows">
+<h2 id="windows-h">18. End-to-end Windows PowerShell guide</h2>
+<p><span class="tag sug">Suggested</span> operator sequence, consistent with the README. Run from <code>C:\Users\desha\PythonProject\aws_redshift_s3</code> (or your checkout). Nothing here is automated by the repository, and applying creates billable resources.</p>
+<h3 id="win-1">18.1 1. Python environment</h3>
+<p>The tests and CLI need <code>boto3</code> (<code>&gt;=1.35,&lt;2</code>, a bounded range, not a release lock). If <code>.venv</code> does not exist, create it:</p>
+<pre class="code" tabindex="0"><code>Set-Location C:\Users\desha\PythonProject\aws_redshift_s3
+if (-not (Test-Path .\.venv\Scripts\python.exe)) { python -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v   # expect 38 tests, all offline</code></pre>
+<h3 id="win-2">18.2 2. Credentials and Terraform</h3>
+<pre class="code" tabindex="0"><code>aws sts get-caller-identity          # confirm account and region before anything else
+Set-Location infrastructure
+if (-not (Test-Path terraform.tfvars)) { Copy-Item terraform.tfvars.example terraform.tfvars }
+# Edit terraform.tfvars: region, project/environment, node sizing, alarm_email, optional streaming.
+terraform init
+terraform plan -out warehouse.tfplan   # read the plan: cost, endpoints, retention, Object Lock
+terraform apply warehouse.tfplan       # only after review
+Set-Location ..</code></pre>
+<p><code>terraform.tfvars</code>, <code>*.tfplan</code>, <code>*.tfstate*</code>, <code>*.zip</code> and <code>.terraform/</code> are git-ignored. Local state is only a convenience; shared environments need an encrypted remote backend with locking. Confirm the SNS email subscription after apply if you set <code>alarm_email</code>. Cluster creation and the first apply can take a while; the cluster has <code>prevent_destroy</code>.</p>
+<h3 id="win-3">18.3 3. Environment variables, then bootstrap</h3>
+<pre class="code" tabindex="0"><code>$env:REDSHIFT_CLUSTER_ID = terraform -chdir=infrastructure output -raw cluster_id
+$env:REDSHIFT_DATABASE   = terraform -chdir=infrastructure output -raw database
+$env:REDSHIFT_SECRET_ARN = terraform -chdir=infrastructure output -raw secret_arn
+$bucket   = terraform -chdir=infrastructure output -raw data_bucket
+$workflow = terraform -chdir=infrastructure output -raw state_machine_arn
+.\.venv\Scripts\python.exe main.py bootstrap</code></pre>
+<p>Bootstrap <strong>must precede the first upload</strong>: the worker's CALL needs <code>etl.load_sales</code> and <code>staging.sales</code> to exist. Optionally run <code>sql/access/roles.sql</code> once as an administrator (<code>main.py query .\sql\access\roles.sql</code>) &mdash; remembering <code>CREATE ROLE</code> is not idempotent.</p>
+<h3 id="win-4">18.4 4. Generate, upload, observe</h3>
+<pre class="code" tabindex="0"><code>.\.venv\Scripts\python.exe main.py sample --rows 10000 --output sales.jsonl
+aws s3 cp .\sales.jsonl "s3://$bucket/incoming/sales/demo.jsonl"
+# Suggested observation (not part of the repository):
+aws stepfunctions list-executions --state-machine-arn $workflow --max-results 5</code></pre>
+<p>The uploader needs permission to put to that prefix and to use the bucket's KMS key. Expect up to a minute of polling latency after the COPY completes.</p>
+<h3 id="win-5">18.5 5. Verify and query</h3>
+<pre class="code" tabindex="0"><code>.\.venv\Scripts\python.exe main.py query .\sql\quality\checks.sql --fail-on-rows
+New-Item -ItemType Directory -Force .\output | Out-Null    # output\ is git-ignored
+Set-Content .\output\count.sql "SELECT COUNT(*) AS facts FROM warehouse.fact_sales; SELECT COUNT(*) AS batches FROM etl.load_history;"
+.\.venv\Scripts\python.exe main.py query .\output\count.sql
+.\.venv\Scripts\python.exe main.py status &lt;statement-id&gt;</code></pre>
+<p>For the 10,000-row sample, expect one ledger row and 10,000 fact rows if the file loaded once on an empty warehouse (every sample key is unique). If you upload the same content under a second key you get a second ledger row and unchanged facts. A clean quality run prints only statement IDs and exits zero.</p>
+</section>
+
+<section id="docker">
+<h2 id="docker-h">19. Docker and Compose</h2>
+<p>The image packages the operator CLI and offline tests. <strong>There is no Redshift or AWS emulator</strong>; any command that talks to AWS needs real credentials and network access.</p>
+<div class="tw"><table>
+<caption>Dockerfile stages</caption>
+<thead><tr><th scope="col">Stage</th><th scope="col">What it does and why</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>dependencies</code> (<code>python:3.12-slim</code>)</th><td>Copies only <code>requirements.txt</code> and runs <code>pip wheel</code> into <code>/wheels</code>, with pip's version check and cache disabled. Separating this layer lets code edits reuse the wheel build.</td></tr>
+<tr><th scope="row"><code>runtime</code> (<code>python:3.12-slim</code>)</th><td>Environment: <code>PYTHONDONTWRITEBYTECODE=1</code>, <code>PYTHONUNBUFFERED=1</code>, <code>AWS_EC2_METADATA_DISABLED=true</code>, <code>HOME=/tmp</code>. Installs from the wheels with <code>--no-index</code>, deletes them, creates group/user <code>warehouse</code> with fixed <strong>UID/GID 10001</strong> (a numeric ID Kubernetes' <code>runAsNonRoot</code> can verify). Copies <code>main.py</code>, <code>warehouse/</code>, <code>sql/</code>, <code>lambda/</code>, <code>tests/</code>; runs as <code>10001:10001</code>; <code>ENTRYPOINT ["python", "/app/main.py"]</code>, <code>CMD ["--help"]</code>.</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>/tmp.</strong> <code>HOME=/tmp</code> plus a writable temporary mount is the only writable location when the root filesystem is read-only; Compose and Kubernetes both mount a 64 MiB tmpfs/emptyDir there.</li>
+<li><strong>AWS provider chain.</strong> EC2 instance-metadata discovery is disabled, so credentials must come from environment variables, a mounted profile, or web-identity (IRSA) &mdash; which still works.</li>
+<li><strong><code>.dockerignore</code></strong> is a deny-by-default allowlist (<code>**</code> then re-includes for Dockerfile, requirements, <code>main.py</code>, <code>warehouse/*.py</code>, <code>lambda/*.py</code>, <code>sql/**</code>, <code>tests/*.py</code>). State, <code>.venv</code>, <code>.aws</code>, Terraform files and docs never enter the build context. The image does not include <code>infrastructure/</code>, <code>kubernetes/</code> or <code>docs/</code>.</li>
+<li><strong>Compose</strong> defines <code>cli</code> (image <code>warehouse-cli:local</code>, target <code>runtime</code>, command <code>--help</code>, forwarded <code>AWS_DEFAULT_REGION</code> (default <code>us-east-1</code>), <code>AWS_PROFILE</code>, and the three <code>REDSHIFT_*</code> variables) and <code>tests</code> (profile <code>test</code>, entrypoint <code>python -m unittest</code>, <code>discover -s tests -v</code>). Both are read-only, drop all capabilities, set <code>no-new-privileges</code> and mount <code>/tmp</code> as <code>rw,noexec,nosuid,size=64m</code>. No credentials are mounted by default.</li>
+<li><strong>Dependencies</strong> follow the bounded <code>requirements.txt</code>; two builds on different days can resolve different <code>boto3</code>. Audited releases need a pinned set and a base-image digest.</li>
+</ul>
+<pre class="code" tabindex="0"><code>docker compose build
+docker compose run --rm cli --help
+docker compose --profile test run --rm tests</code></pre>
+<p>Docker Desktop must be in Linux-container mode on Windows. For AWS commands, a read-only mount of your <code>.aws</code> directory to <code>/tmp/.aws</code> is an explicit, development-only choice; AWS SSO token refresh that must write to a read-only mount will fail.</p>
+</section>
+
+<section id="kubernetes">
+<h2 id="kubernetes-h">20. Kubernetes: suspended operator Jobs</h2>
+<p>Kubernetes here runs <em>finite operator Jobs</em> &mdash; not a service. There is no Deployment, Service or Ingress, and the stream consumers are Lambda mappings, not pods. Terraform provisions <strong>no EKS cluster, no OIDC provider and no operator IAM role</strong>; those, and the role's trust policy and permissions, are separate work.</p>
+<div class="tw"><table>
+<caption>Manifest inventory</caption>
+<thead><tr><th scope="col">File</th><th scope="col">Content</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>base/namespace.yaml</code></th><td>Namespace <code>warehouse-ops</code> with Pod Security <code>restricted</code> enforce/audit/warn labels.</td></tr>
+<tr><th scope="row"><code>base/service-account.yaml</code></th><td>ServiceAccount <code>warehouse-operator</code>, <code>automountServiceAccountToken: false</code>, no RBAC.</td></tr>
+<tr><th scope="row"><code>base/configmap.yaml</code></th><td><code>warehouse-config</code>: <code>AWS_DEFAULT_REGION=us-east-1</code>, <code>REDSHIFT_DATABASE=retail</code>, placeholders <code>REPLACE_CLUSTER_ID</code>, <code>REPLACE_SECRET_ARN</code>. Locators only; no credentials.</td></tr>
+<tr><th scope="row"><code>base/bootstrap-job.yaml</code></th><td>Job <code>warehouse-bootstrap</code>: <code>suspend: true</code>, <code>backoffLimit: 0</code>, <code>activeDeadlineSeconds: 3600</code>, <code>ttlSecondsAfterFinished: 86400</code>, args <code>bootstrap --timeout 900</code>.</td></tr>
+<tr><th scope="row"><code>base/quality-job.yaml</code></th><td>Job <code>warehouse-quality</code>: suspended, <code>backoffLimit: 0</code>, deadline 1800 s, args <code>query /app/sql/quality/checks.sql --fail-on-rows</code>.</td></tr>
+<tr><th scope="row"><code>base/kustomization.yaml</code></th><td>Namespace <code>warehouse-ops</code>; lists the five resources; image <code>warehouse-cli</code> &rarr; <code>warehouse-cli:local</code>.</td></tr>
+<tr><th scope="row"><code>overlays/eks/kustomization.yaml</code></th><td>Reuses the base, patches the service account, retargets the image to <code>ghcr.io/ibis-equity/python-test-env/warehouse-cli</code> with <code>newTag: REPLACE_IMAGE_TAG</code> (use a digest in production).</td></tr>
+<tr><th scope="row"><code>overlays/eks/service-account.yaml</code></th><td>Adds the <code>eks.amazonaws.com/role-arn</code> annotation (placeholder account <code>123456789012</code>) and <code>automountServiceAccountToken: true</code>.</td></tr>
+<tr><th scope="row"><code>activate-job.yaml</code></th><td>Merge patch <code>spec: {suspend: false}</code>; applied manually to one named Job. Not referenced by any kustomization.</td></tr>
+</tbody></table></div>
+<p>Both Jobs run as non-root UID/GID 10001 with <code>seccompProfile: RuntimeDefault</code>, no privilege escalation, a read-only root filesystem, all capabilities dropped, CPU/memory requests 100m/128Mi and limits 1 CPU/512Mi, and a 64 MiB <code>emptyDir</code> at <code>/tmp</code>. The <code>--timeout 900</code> is per SQL statement, not for the whole Job.</p>
+<h3 id="k8s-order">20.1 Ordering and rerun</h3>
+<p>Applying the overlay creates <em>both Jobs suspended</em>, so nothing touches the database until an operator patches a named Job. <strong>Manifest order is not an execution barrier</strong>: activate bootstrap, wait for completion, and only then activate quality. A release controller must preserve that sequence. Pod templates are immutable; to rerun, archive logs, delete only that named Job and resubmit (never the namespace). Pod termination does not cancel Data API statements already submitted.</p>
+<pre class="code" tabindex="0"><code>kubectl kustomize .\kubernetes\overlays\eks
+kubectl apply -k .\kubernetes\overlays\eks
+kubectl -n warehouse-ops patch job warehouse-bootstrap --type=merge --patch-file .\kubernetes\activate-job.yaml
+kubectl -n warehouse-ops wait --for=condition=complete job/warehouse-bootstrap --timeout=3600s
+kubectl -n warehouse-ops patch job warehouse-quality --type=merge --patch-file .\kubernetes\activate-job.yaml</code></pre>
+<h3 id="irsa">20.2 IRSA trust and IAM (separate from Terraform)</h3>
+<ul>
+<li>The role named in the overlay needs a trust policy for your cluster's OIDC provider with audience <code>sts.amazonaws.com</code> and subject <code>system:serviceaccount:warehouse-ops:warehouse-operator</code>. The annotation alone grants nothing.</li>
+<li>Its permissions are the operator's: Data API <code>ExecuteStatement</code>, <code>DescribeStatement</code>, <code>GetStatementResult</code>; <code>GetSecretValue</code> on the chosen secret (and KMS decrypt if a customer key protects it). Database grants are a separate plane: bootstrap needs DDL privileges; the quality Job needs SELECT on base tables, so a reporting-only role cannot run it.</li>
+<li>Never reuse the Lambda worker role. Production should split bootstrap-admin and quality-reader identities.</li>
+<li>Pods need HTTPS/DNS to STS, Secrets Manager, the Data API and the image registry. This stack's VPC endpoints are not reachable from a different cluster VPC unless you provide routing. Private GHCR images need an out-of-band pull secret.</li>
+</ul>
+</section>
+
+<section id="ci">
+<h2 id="ci-h">21. GitHub Actions: scope and the nested-repository limit</h2>
+<div class="warn"><p><strong>These workflows will not run from here.</strong> The Git repository root is <code>C:\Users\desha</code> (repository <code>ibis-equity/python-test-env</code>), so GitHub looks for workflows at that root's <code>.github/workflows</code>. The files in this project's nested <code>.github/workflows</code> are not discovered until the project becomes its own repository root; moving files inside the nested folder changes nothing. Their <code>paths: "**"</code> and build context also assume the project root.</p></div>
+<div class="tw"><table>
+<caption>Workflows</caption>
+<thead><tr><th scope="col">Workflow</th><th scope="col">Trigger</th><th scope="col">Jobs</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>warehouse-ci.yml</code> (&ldquo;Warehouse CI&rdquo;)</th><td><code>pull_request</code>, <code>push</code> (paths <code>**</code>), <code>workflow_dispatch</code>; <code>contents: read</code>; concurrency group per workflow/ref with cancel-in-progress</td><td><strong>python</strong> (Python 3.12 and 3.13 matrix, pip cache keyed on <code>requirements.txt</code>: install, <code>unittest discover</code>, <code>main.py --help</code>); <strong>terraform</strong> (1.9.8: <code>fmt -check -recursive</code>, <code>init -backend=false -lockfile=readonly</code>, <code>validate</code>); <strong>container-and-manifests</strong> (Buildx build with GHA cache, hardened <code>docker run</code> of <code>--help</code> and of the unit tests, <code>docker compose config</code>, <code>kubectl kustomize</code> of base and EKS overlay with kubectl v1.32.3). Timeouts 10/10/15 minutes.</td></tr>
+<tr><th scope="row"><code>warehouse-image.yml</code> (&ldquo;Publish warehouse CLI image&rdquo;)</th><td><code>workflow_dispatch</code> only; job runs only if the ref is the repository's default branch; <code>packages: write</code> only on this job</td><td>Build candidate, run it (help and unit tests, hardened flags), log in to GHCR with <code>GITHUB_TOKEN</code>, retag <em>the same tested image</em> as <code>ghcr.io/&lt;lowercase repo&gt;/warehouse-cli:sha-&lt;commit&gt;</code>, push, and write the registry digest to the run summary. No <code>latest</code> tag is created. Timeout 20 minutes.</td></tr>
+</tbody></table></div>
+<p><strong>CI scope is not deployment.</strong> CI uses no AWS credentials, runs no AWS-backed SQL or benchmarks and never applies Terraform or Kubernetes. Kustomize rendering checks composition, not cluster admission or IAM. Actions are referenced by major version tags (<code>@v4</code>, <code>@v5</code>, <code>@v3</code>, <code>@v6</code>); organisations that require immutable commit SHAs must pin them. Publication makes a digest available to pin in the EKS overlay; it deploys nothing.</p>
+</section>
+<section id="tests">
+<h2 id="tests-h">22. Tests: exactly 38, offline</h2>
+<p>Run with <code>python -m unittest discover -s tests -v</code> (also in CI and inside the container image). In the last local run all 38 passed in well under a second. They use <code>unittest.mock</code> in place of AWS clients and open no network connections. Lambda modules are loaded by file path because <code>lambda</code> is a Python keyword.</p>
+<div class="tw"><table>
+<caption>Test inventory</caption>
+<thead><tr><th scope="col">File</th><th scope="col">Count</th><th scope="col">What it pins down</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="../tests/test_cli.py"><code>tests/test_cli.py</code></a></th><td>9</td><td>Row counting across Data API pages; <code>--fail-on-rows</code> failing after evaluating multiple queries; clean checks passing; rows allowed without the flag; polling to <code>FINISHED</code> (two sleeps); failure surfaces the Redshift error; timeout does not call <code>cancel_statement</code>; missing environment named explicitly; connection argument mapping.</td></tr>
+<tr><th scope="row"><a href="../tests/test_project.py"><code>tests/test_project.py</code></a></th><td>17</td><td><strong>SQL (4):</strong> exact 13 staging columns in order; three numbered bootstrap files with the procedure as one statement; quote/comment/dollar-quote splitting; unterminated input rejected; deterministic sample with unique keys. <strong>Pipeline (13):</strong> dispatch payload and execution name; duplicate execution tolerated; throttling retried per message; poison messages isolated from good ones; URL-decoded keys; missing version rejected; malformed shapes as partial failures; four-statement versioned transaction with manifest; invalid identity makes no AWS call; replay uses a new API token but same batch; GZIP option; empty/oversized source; failed status surfaces error.</td></tr>
+<tr><th scope="row"><a href="../tests/test_streaming.py"><code>tests/test_streaming.py</code></a></th><td>12</td><td>Both transports share the contract; offset changes identity; record order does not; invalid payload classes fail; tombstone and empty batch fail; conditional versioned landing; invalid batch lands nothing; landed key enters the dispatcher; duplicate verified rather than overwritten; conflicting object fails; storage error propagates without <code>HeadObject</code>; missing version fails.</td></tr>
+</tbody></table></div>
+<div class="warn"><p><strong>What passing tests do not show.</strong> They do not execute Redshift SQL (so the procedure's semantics, <code>QUALIFY</code>, locking and view results are untested here), validate IAM authorisation, KMS, VPC routing, Step Functions definitions, Terraform, Kubernetes admission, service quotas, restores or any performance. <code>docs/acceptance.md</code> lists the AWS-backed scenarios to run in a non-production account. This handbook does not claim AWS performance has been verified.</p></div>
+</section>
+
+<section id="troubleshooting">
+<h2 id="troubleshooting-h">23. Troubleshooting</h2>
+<p>All &ldquo;Action&rdquo; entries are <span class="tag sug">suggested</span> operator steps.</p>
+<div class="tw"><table>
+<caption>Symptom, likely cause, action</caption>
+<thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Action</th></tr></thead>
+<tbody>
+<tr><td>CLI: <code>Missing environment variables: ...</code></td><td>One of <code>REDSHIFT_CLUSTER_ID</code>, <code>REDSHIFT_DATABASE</code>, <code>REDSHIFT_SECRET_ARN</code> unset.</td><td>Re-run the Terraform output commands in the same PowerShell session (environment does not persist across sessions).</td></tr>
+<tr><td>Upload produced no execution</td><td>Key outside <code>incoming/sales/</code>, wrong suffix, notification not yet delivered, dispatcher failing.</td><td>Check the key; look at the ingest queue age and DLQ; read dispatcher logs for <code>dispatch_failed</code>.</td></tr>
+<tr><td>Message in the DLQ</td><td>Non-object body, no records, non-<code>ObjectCreated</code> event, unexpected bucket, unsupported key, unversioned object, or a persistent API error.</td><td>Inspect the body; correct the source or permission; redrive with SQS's supported operation. Replaying a notification for an already-started execution will not restart it.</td></tr>
+<tr><td>Execution failed, COPY error</td><td>Bad JSON, null or unconvertible value, string longer than the column, missing snapshot, KMS or S3 denial.</td><td>Read the failure cause in Step Functions; query <code>SYS_LOAD_ERROR_DETAIL</code> if your database identity can; upload corrected data as a <em>new version</em>.</td></tr>
+<tr><td><code>stage_sales contains a row that violates retail sales quality rules</code></td><td>Blank text, non-positive ID, negative number, discount over extended price, or <code>updated_at</code> before <code>order_timestamp</code>.</td><td>Fix at the producer and upload a new version. Nothing was written.</td></tr>
+<tr><td><code>... conflicting ... same updated_at</code> (any of five variants)</td><td>Two different values for the same key and version clock, in the batch or against stored data.</td><td>Make the producer emit a distinct, increasing <code>updated_at</code> per change.</td></tr>
+<tr><td><code>batch_id already exists with a different source_uri</code></td><td>Same batch ID used with a different URI, e.g. a hand-run <code>CALL</code>.</td><td>Investigate who called the procedure directly; the pipeline cannot cause this unless the identity inputs differ.</td></tr>
+<tr><td>Worker: <code>Invalid load identity or source</code></td><td>Replay arguments differ from the original (bucket, key text, version), or the key fails prefix/suffix rules.</td><td>Copy the exact decoded key and version from the original execution input.</td></tr>
+<tr><td>Worker: <code>Each input shard must be nonempty and &lt;= 5 GiB</code></td><td>Empty or oversized object.</td><td>Split into smaller shards; there is no large-object path.</td></tr>
+<tr><td>Loads are slow or queue up</td><td>The ledger lock serialises writers; one batch per file; WLM queueing.</td><td>Check <code>stv_wlm_query_state</code> and lock waits; batch more per file before adding concurrency.</td></tr>
+<tr><td>Replay still shows the old failure</td><td>Same Data API client token reused (cached failed statement).</td><td>Use <code>main.py replay</code> (new token) rather than redriving a polling state.</td></tr>
+<tr><td>CLI <code>TimeoutError ... still running</code></td><td>Statement outlived <code>--timeout</code>; the remote SQL continues.</td><td>Use <code>status &lt;id&gt;</code>; cancel deliberately if appropriate.</td></tr>
+<tr><td>Execution timed out</td><td>24-hour limit reached with SQL possibly still running.</td><td>Find and handle the statement before any replay (see <a href="#recovery">recovery</a>).</td></tr>
+<tr><td>Stream: <code>Streaming landing bucket must have versioning enabled</code></td><td>Put returned no usable version ID.</td><td>Restore bucket versioning.</td></tr>
+<tr><td>Stream: <code>conflicting content</code></td><td>Existing object at the key has different hash metadata.</td><td>Investigate any other writer under <code>incoming/sales/kinesis|kafka/</code>.</td></tr>
+<tr><td>Kinesis failure queue has messages</td><td>A batch exhausted 10 retries or aged past one day.</td><td>Use shard/sequence details to recover from the stream within 7 days; the message has no payload.</td></tr>
+<tr><td>MSK lag rising, partition stuck</td><td>A poison batch retries forever; or poller cannot reach brokers.</td><td>Read stream-ingest logs; fix or skip deliberately with recorded loss; check broker network rules.</td></tr>
+<tr><td>Bootstrap failed part-way</td><td>Statements run separately; earlier DDL persisted.</td><td>Fix the cause and rerun; <code>IF NOT EXISTS</code>, <code>CREATE OR REPLACE</code> make it restartable. It does not migrate changed tables.</td></tr>
+<tr><td><code>roles.sql</code> errors on rerun</td><td><code>CREATE ROLE</code> not idempotent.</td><td>Skip already-created roles.</td></tr>
+<tr><td>Quality command exits non-zero</td><td>Violation rows returned.</td><td>Read the printed JSON; each result set names its check.</td></tr>
+<tr><td>Kubernetes Job never starts</td><td>It is <code>suspend: true</code>.</td><td>Apply <code>activate-job.yaml</code> to that Job; check image pull and IRSA.</td></tr>
+<tr><td>Container cannot find credentials</td><td>Metadata discovery disabled; nothing mounted.</td><td>Pass environment credentials, mount a profile read-only, or use IRSA.</td></tr>
+<tr><td>No alarm emails</td><td><code>alarm_email</code> empty or subscription unconfirmed.</td><td>Set the variable, apply, confirm the email.</td></tr>
+<tr><td><code>terraform destroy</code> refuses</td><td><code>prevent_destroy</code> on the cluster.</td><td>Intentional; follow the decommission checklist.</td></tr>
+<tr><td>Cannot delete S3 objects</td><td>Bucket policy denies deletion under <code>incoming/sales/*</code> (and Object Lock if enabled).</td><td>Intentional; requires a reviewed policy change.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="recovery">
+<h2 id="recovery-h">24. Replay, cancel, restore and decommission</h2>
+<h3 id="replay">24.1 Replay one source version</h3>
+<ol>
+<li>Establish why it failed and fix the operational cause (permissions, endpoint, quota, KMS). If the <em>data</em> is bad, upload a corrected new version instead.</li>
+<li>Preserve the exact source version; do not let anything expire it.</li>
+<li>Obtain the exact key and version ID (the original execution input, or <code>aws s3api list-object-versions</code>).</li>
+<li>Run:</li>
+</ol>
+<pre class="code" tabindex="0"><code>.\.venv\Scripts\python.exe main.py replay --bucket $bucket `
+    --key incoming/sales/demo.jsonl --version-id &lt;original-version-id&gt; `
+    --state-machine-arn $workflow</code></pre>
+<p>The result is a new execution and a new Data API token with the original ledger identity. If the first attempt had actually committed, the procedure is a no-op. The worker overwrites the same snapshot/manifest keys (creating new object versions there) before submitting.</p>
+<h3 id="cancel">24.2 Cancel a still-running statement</h3>
+<p>Neither a workflow timeout, a Kubernetes deadline nor a CLI timeout cancels Data API SQL. Identify the statement (execution history, CLI output or the Data API), assess impact, then cancel deliberately with <code>aws redshift-data cancel-statement --id &lt;id&gt;</code>. Replay only afterwards, otherwise two attempts may queue behind the ledger lock. The worker role cannot cancel statements.</p>
+<h3 id="restore">24.3 Restore</h3>
+<p><span class="tag sug">Suggested</span> practice, not automation: restore a snapshot into an isolated cluster, re-establish the COPY role association, security groups and BI access, then verify data, roles and a sample load. Define RPO and RTO from a measured exercise; the repository has none. Remember the cluster and snapshots depend on the customer-managed KMS key.</p>
+<h3 id="decommission">24.4 Decommission</h3>
+<p>Do not use <code>terraform destroy</code> as routine cleanup. A deliberate decommission has to confront, at minimum: the cluster's <code>prevent_destroy</code> and the final snapshot; the bucket policy that denies deletion of incoming objects and versions; every retained object version (and any Object Lock retention that cannot be bypassed); the KMS key's 30-day deletion window and the unreadable-backups risk of deleting it; Terraform state; and any retention obligations for ledger and source data.</p>
+</section>
+
+<section id="readiness">
+<h2 id="readiness-h">25. Production readiness checklist</h2>
+<p>These are <span class="tag sug">suggested</span> gates; none is enforced by the repository. See <a href="acceptance.md"><code>docs/acceptance.md</code></a> for the scenario matrix.</p>
+<ul class="check">
+<li>&#9744; Dedicated loader database identity and secret; <code>etl.load_history</code> ownership transferred; master secret removed from the worker IAM policy.</li>
+<li>&#9744; Producer roles limited to <code>PutObject</code> on <code>incoming/sales/</code> plus required KMS actions.</li>
+<li>&#9744; Private BI path and a deliberate Redshift ingress rule, with TLS.</li>
+<li>&#9744; Encrypted, locked remote Terraform backend; per-environment state; reviewed plans.</li>
+<li>&#9744; <code>alarm_email</code> set and confirmed; added alarms for freshness, quality and statements outliving workflows.</li>
+<li>&#9744; Retention aligned across S3 versions, snapshots, manifests, ledger and logs; Object Lock decision recorded.</li>
+<li>&#9744; Restore drill with measured RPO/RTO; AZ-failure expectations written down (no multi-AZ claim).</li>
+<li>&#9744; Representative load and concurrency test (BI + ELT + maintenance); skew, spill and queue times recorded; WLM thresholds chosen from SLOs.</li>
+<li>&#9744; Quotas reviewed (Data API, Lambda, SQS, Step Functions); upstream backpressure designed; shard size chosen by measurement.</li>
+<li>&#9744; All acceptance scenarios run in a non-production account with evidence saved.</li>
+<li>&#9744; Pinned dependencies and base-image digest; image promoted by digest; actions pinned per policy; project published as its own repository so workflows run.</li>
+<li>&#9744; MSK: broker network and authentication prepared outside this stack; consumer group not shared.</li>
+<li>&#9744; Kubernetes: IRSA trust, split identities, pull secrets, endpoints and server-side dry run verified in the target cluster.</li>
+<li>&#9744; Logs checked to contain no customer payloads; cost budgets and alerts in place.</li>
+</ul>
+</section>
+
+<section id="extensions">
+<h2 id="extensions-h">26. Extension paths <span class="tag hyp">Hypothetical</span></h2>
+<p>None of the following exists in the repository. They are listed so readers can recognise where the design would need to change, not as a roadmap.</p>
+<ul>
+<li><strong>Multi-file or Parquet batches</strong> &mdash; a new batch identity (e.g. over a manifest of versions) and a COPY path for columnar data.</li>
+<li><strong>Objects larger than 5 GiB</strong> &mdash; a multipart copy or direct-from-source COPY with its own immutability story.</li>
+<li><strong>Type 2 customer history, returns/refunds, tax, multi-currency</strong> &mdash; new measures, keys and views; the current Type 1, single-currency contract would change.</li>
+<li><strong>A migration framework</strong> replacing bootstrap-by-<code>IF NOT EXISTS</code>.</li>
+<li><strong>Dedicated loader secret managed in Terraform</strong>, scoped Data API permissions and an automated ownership transfer.</li>
+<li><strong>Freshness and quality alarms</strong>, ledger-vs-source reconciliation reports.</li>
+<li><strong>Pre-built calendar dimension</strong> to eliminate calendar gaps in reporting.</li>
+<li><strong>Materialised aggregates</strong> refreshed outside the load transaction with tracked completion.</li>
+<li><strong>Multi-AZ Redshift or cross-region snapshots</strong> and admission control / reserved concurrency for loads.</li>
+<li><strong>Infrastructure for EKS, its OIDC provider and the operator role</strong>, or a promotion workflow for Terraform.</li>
+</ul>
+</section>
+
+<section id="observations">
+<h2 id="observations-h">27. Observations: places where the files disagree or leave gaps</h2>
+<ul>
+<li><strong>Terraform version.</strong> <code>versions.tf</code> requires <code>&gt;= 1.5.0</code>; the README prerequisites say 1.6+; CI runs 1.9.8. Use at least the highest requirement stated by the docs you follow.</li>
+<li><strong>&ldquo;Multi-AZ&rdquo; wording corrected.</strong> The comments in <code>redshift.tf</code> now explicitly describe a multi-node cluster without a Multi-AZ setting. Treat the design as private, two-AZ-capable networking only; the resource behavior has not changed.</li>
+<li><strong>Unused data source.</strong> <code>data.aws_region.current</code> is declared in <code>versions.tf</code> but no resource references it.</li>
+<li><strong>Stream role breadth.</strong> The stream-ingest role can write to both the <code>kinesis/</code> and <code>kafka/</code> prefixes even when only one source is enabled, and its KMS statement has no encryption-context condition (unlike the worker and COPY roles).</li>
+<li><strong>Stream-role description in <code>docs/streaming.md</code>.</strong> The document says the stream role has no Redshift or secret privileges. That is true of Redshift: it has no Data API access and no access to the Redshift admin secret. It is not literally true of all secrets: when <code>msk_scram_secret_arn</code> is set, <code>streaming.tf</code> grants that role <code>secretsmanager:GetSecretValue</code>/<code>DescribeSecret</code> on exactly that one MSK SCRAM secret and <code>kms:Decrypt</code> on its customer-managed key, if any. With IAM authentication or Kinesis only, no secret access is granted.</li>
+<li><strong>Not provisioned by this repository.</strong> No EKS cluster, OIDC provider or IRSA roles; no MSK brokers, topics or MSK Serverless; no native Redshift streaming ingestion or materialized views. The Kubernetes manifests and the stream mapping assume these exist or are created elsewhere.</li>
+<li><strong>Stream function not in the VPC.</strong> Intentional (it only writes S3) but it means that path does not use this stack's private endpoints.</li>
+<li><strong>Dispatcher error metric.</strong> Poison messages and other caught per-message failures returned as <code>batchItemFailures</code> do not necessarily increment <code>Errors</code>; backlog age and DLQ depth are the operational signals.</li>
+<li><strong>Compose profile.</strong> <code>AWS_PROFILE</code> defaults to <code>default</code> inside the container even when no profile file is mounted; if the profile is required but absent, supply credentials another way.</li>
+<li><strong>Whole-directory Lambda packages.</strong> All three functions ship all three modules; harmless, but any change to <code>lambda/</code> changes every function's code hash.</li>
+</ul>
+</section>
+<section id="file-index">
+<h2 id="file-index-h">28. Index of all 55 owned files</h2>
+<p>Every pre-existing project-owned source, configuration and documentation file. Virtual environments, <code>.terraform</code> working directories, IDE settings, caches and generated files are excluded; <code>.venv</code> holds installed packages, <code>.terraform</code> holds downloaded providers and plugin state, <code>.idea</code> is editor metadata. This handbook is not counted. File purposes are summarised from the contents; consult the linked file and section for details.</p>
+<div class="tw"><table>
+<caption>All 55 files</caption>
+<thead><tr><th scope="col">#</th><th scope="col">File</th><th scope="col">Group</th><th scope="col">Purpose</th><th scope="col">Section</th></tr></thead>
+<tbody>
+<tr><td>1</td><th scope="row"><a href="../README.md"><code>README.md</code></a></th><td>Root</td><td>Entry document: overview, quick start, prerequisites, repository layout.</td><td><a href="#overview">&sect; link</a></td></tr>
+<tr><td>2</td><th scope="row"><a href="../main.py"><code>main.py</code></a></th><td>Root</td><td>argparse CLI: bootstrap, load-sample, quality, status, replay; Data API polling and pagination.</td><td><a href="#cli">&sect; link</a></td></tr>
+<tr><td>3</td><th scope="row"><a href="../requirements.txt"><code>requirements.txt</code></a></th><td>Root</td><td>Python runtime dependency list for the CLI image and venv.</td><td><a href="#windows">&sect; link</a></td></tr>
+<tr><td>4</td><th scope="row"><a href="../Dockerfile"><code>Dockerfile</code></a></th><td>Root</td><td>Multi-stage build of the non-root CLI image.</td><td><a href="#docker">&sect; link</a></td></tr>
+<tr><td>5</td><th scope="row"><a href="../compose.yaml"><code>compose.yaml</code></a></th><td>Root</td><td>Local Compose service for the CLI with read-only mounts and credentials passthrough.</td><td><a href="#docker">&sect; link</a></td></tr>
+<tr><td>6</td><th scope="row"><a href="../.dockerignore"><code>.dockerignore</code></a></th><td>Root</td><td>Deny-by-default allowlist limiting the build context to the files the image needs.</td><td><a href="#docker">&sect; link</a></td></tr>
+<tr><td>7</td><th scope="row"><a href="../.gitignore"><code>.gitignore</code></a></th><td>Root</td><td>Excludes local environments, caches, samples, local overlays, Terraform state/plans/real tfvars and zips from version control.</td><td><a href="#docker">&sect; link</a></td></tr>
+<tr><td>8</td><th scope="row"><a href="../.github/workflows/warehouse-ci.yml"><code>.github/workflows/warehouse-ci.yml</code></a></th><td>CI</td><td>Offline tests on Python 3.12/3.13, Terraform fmt/validate, Kustomize render, image build.</td><td><a href="#ci">&sect; link</a></td></tr>
+<tr><td>9</td><th scope="row"><a href="../.github/workflows/warehouse-image.yml"><code>.github/workflows/warehouse-image.yml</code></a></th><td>CI</td><td>Manual image publication from the default branch with tags and digest.</td><td><a href="#ci">&sect; link</a></td></tr>
+<tr><td>10</td><th scope="row"><a href="acceptance.md"><code>docs/acceptance.md</code></a></th><td>Docs</td><td>AWS-backed acceptance scenario matrix.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>11</td><th scope="row"><a href="containers-and-ci.md"><code>docs/containers-and-ci.md</code></a></th><td>Docs</td><td>Container, Kubernetes and workflow guidance.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>12</td><th scope="row"><a href="data-models.md"><code>docs/data-models.md</code></a></th><td>Docs</td><td>Data model and contract reference.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>13</td><th scope="row"><a href="operations.md"><code>docs/operations.md</code></a></th><td>Docs</td><td>Operational runbook: replay, cancellation, alarms, retention.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>14</td><th scope="row"><a href="performance.md"><code>docs/performance.md</code></a></th><td>Docs</td><td>Physical design, WLM and measurement guidance.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>15</td><th scope="row"><a href="streaming.md"><code>docs/streaming.md</code></a></th><td>Docs</td><td>Kinesis and MSK ingestion reference.</td><td><a href="#sources">&sect; link</a></td></tr>
+<tr><td>16</td><th scope="row"><a href="../infrastructure/.terraform.lock.hcl"><code>infrastructure/.terraform.lock.hcl</code></a></th><td>Terraform</td><td>Provider lock: aws 5.100.0, archive 2.8.1, random 3.9.1.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>17</td><th scope="row"><a href="../infrastructure/compute.tf"><code>infrastructure/compute.tf</code></a></th><td>Terraform</td><td>Zip packaging of lambda/, dispatcher and worker functions, log groups, SQS event source mapping.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>18</td><th scope="row"><a href="../infrastructure/iam.tf"><code>infrastructure/iam.tf</code></a></th><td>Terraform</td><td>Roles and policies for dispatcher, worker, state machine, Redshift COPY; secret access.</td><td><a href="#iam">&sect; link</a></td></tr>
+<tr><td>19</td><th scope="row"><a href="../infrastructure/messaging.tf"><code>infrastructure/messaging.tf</code></a></th><td>Terraform</td><td>Ingest queue and DLQ, queue policy, S3 bucket notification.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>20</td><th scope="row"><a href="../infrastructure/monitoring.tf"><code>infrastructure/monitoring.tf</code></a></th><td>Terraform</td><td>Core CloudWatch alarms (eight) and the SNS alarm topic with optional email subscription.</td><td><a href="#alarms">&sect; link</a></td></tr>
+<tr><td>21</td><th scope="row"><a href="../infrastructure/network.tf"><code>infrastructure/network.tf</code></a></th><td>Terraform</td><td>VPC, two private subnets, route table, security groups, five VPC endpoints.</td><td><a href="#network">&sect; link</a></td></tr>
+<tr><td>22</td><th scope="row"><a href="../infrastructure/outputs.tf"><code>infrastructure/outputs.tf</code></a></th><td>Terraform</td><td>Seven outputs consumed by the operator.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>23</td><th scope="row"><a href="../infrastructure/redshift.tf"><code>infrastructure/redshift.tf</code></a></th><td>Terraform</td><td>Subnet group, parameter group with WLM, cluster with a service-managed admin secret (prevent_destroy), CloudWatch audit logging.</td><td><a href="#physical">&sect; link</a></td></tr>
+<tr><td>24</td><th scope="row"><a href="../infrastructure/storage.tf"><code>infrastructure/storage.tf</code></a></th><td>Terraform</td><td>KMS key and alias, landing bucket, ownership, public access block, versioning, encryption, lifecycle, bucket policy, optional Object Lock.</td><td><a href="#iam">&sect; link</a></td></tr>
+<tr><td>25</td><th scope="row"><a href="../infrastructure/streaming.tf"><code>infrastructure/streaming.tf</code></a></th><td>Terraform</td><td>Optional Kinesis and MSK ingestion resources, stream Lambda, alarms, outputs.</td><td><a href="#streaming">&sect; link</a></td></tr>
+<tr><td>26</td><th scope="row"><a href="../infrastructure/terraform.tfvars.example"><code>infrastructure/terraform.tfvars.example</code></a></th><td>Terraform</td><td>Documented example variable values to copy.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>27</td><th scope="row"><a href="../infrastructure/variables.tf"><code>infrastructure/variables.tf</code></a></th><td>Terraform</td><td>Fourteen core input variables and validations.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>28</td><th scope="row"><a href="../infrastructure/versions.tf"><code>infrastructure/versions.tf</code></a></th><td>Terraform</td><td>Required versions, AWS provider configuration, availability-zone and identity data sources.</td><td><a href="#terraform">&sect; link</a></td></tr>
+<tr><td>29</td><th scope="row"><a href="../infrastructure/workflow.tf"><code>infrastructure/workflow.tf</code></a></th><td>Terraform</td><td>Step Functions state machine, its log group and definition.</td><td><a href="#workflow">&sect; link</a></td></tr>
+<tr><td>30</td><th scope="row"><a href="../kubernetes/activate-job.yaml"><code>kubernetes/activate-job.yaml</code></a></th><td>Kubernetes</td><td>Patch used to un-suspend a Job.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>31</td><th scope="row"><a href="../kubernetes/base/bootstrap-job.yaml"><code>kubernetes/base/bootstrap-job.yaml</code></a></th><td>Kubernetes</td><td>Suspended Job running the bootstrap command.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>32</td><th scope="row"><a href="../kubernetes/base/configmap.yaml"><code>kubernetes/base/configmap.yaml</code></a></th><td>Kubernetes</td><td>Non-secret connection values.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>33</td><th scope="row"><a href="../kubernetes/base/kustomization.yaml"><code>kubernetes/base/kustomization.yaml</code></a></th><td>Kubernetes</td><td>Base composition and common labels.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>34</td><th scope="row"><a href="../kubernetes/base/namespace.yaml"><code>kubernetes/base/namespace.yaml</code></a></th><td>Kubernetes</td><td>Namespace warehouse-ops with restricted pod-security enforce/audit/warn labels.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>35</td><th scope="row"><a href="../kubernetes/base/quality-job.yaml"><code>kubernetes/base/quality-job.yaml</code></a></th><td>Kubernetes</td><td>Suspended Job running quality checks.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>36</td><th scope="row"><a href="../kubernetes/base/service-account.yaml"><code>kubernetes/base/service-account.yaml</code></a></th><td>Kubernetes</td><td>Service accounts for the Jobs (no cloud annotation).</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>37</td><th scope="row"><a href="../kubernetes/overlays/eks/kustomization.yaml"><code>kubernetes/overlays/eks/kustomization.yaml</code></a></th><td>Kubernetes</td><td>EKS overlay composition.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>38</td><th scope="row"><a href="../kubernetes/overlays/eks/service-account.yaml"><code>kubernetes/overlays/eks/service-account.yaml</code></a></th><td>Kubernetes</td><td>Adds IRSA role annotations.</td><td><a href="#kubernetes">&sect; link</a></td></tr>
+<tr><td>39</td><th scope="row"><a href="../lambda/dispatcher.py"><code>lambda/dispatcher.py</code></a></th><td>Lambda</td><td>Parses S3 notifications and starts executions; partial batch failures.</td><td><a href="#lambdas">&sect; link</a></td></tr>
+<tr><td>40</td><th scope="row"><a href="../lambda/stream_ingest.py"><code>lambda/stream_ingest.py</code></a></th><td>Lambda</td><td>Decodes Kinesis/MSK batches and lands one JSONL object conditionally.</td><td><a href="#streaming">&sect; link</a></td></tr>
+<tr><td>41</td><th scope="row"><a href="../lambda/worker.py"><code>lambda/worker.py</code></a></th><td>Lambda</td><td>Validates identity, then starts, polls and reports Data API SQL.</td><td><a href="#lambdas">&sect; link</a></td></tr>
+<tr><td>42</td><th scope="row"><a href="../sql/001_schema.sql"><code>sql/001_schema.sql</code></a></th><td>SQL</td><td>Schemas, tables, dimension/fact definitions, ledger, staging.</td><td><a href="#data-model">&sect; link</a></td></tr>
+<tr><td>43</td><th scope="row"><a href="../sql/002_load_sales.sql"><code>sql/002_load_sales.sql</code></a></th><td>SQL</td><td>The idempotent load procedure.</td><td><a href="#elt">&sect; link</a></td></tr>
+<tr><td>44</td><th scope="row"><a href="../sql/003_reporting.sql"><code>sql/003_reporting.sql</code></a></th><td>SQL</td><td>Four reporting views.</td><td><a href="#reporting">&sect; link</a></td></tr>
+<tr><td>45</td><th scope="row"><a href="../sql/access/roles.sql"><code>sql/access/roles.sql</code></a></th><td>SQL</td><td>Role and grant statements.</td><td><a href="#access">&sect; link</a></td></tr>
+<tr><td>46</td><th scope="row"><a href="../sql/performance/compression.sql"><code>sql/performance/compression.sql</code></a></th><td>SQL</td><td>Advisory ANALYZE COMPRESSION statements; does not alter tables.</td><td><a href="#physical">&sect; link</a></td></tr>
+<tr><td>47</td><th scope="row"><a href="../sql/performance/diagnostics.sql"><code>sql/performance/diagnostics.sql</code></a></th><td>SQL</td><td>Skew, spill and queue diagnostics.</td><td><a href="#physical">&sect; link</a></td></tr>
+<tr><td>48</td><th scope="row"><a href="../sql/performance/maintenance.sql"><code>sql/performance/maintenance.sql</code></a></th><td>SQL</td><td>Advisory ANALYZE statements and a commented VACUUM; never run inside a load.</td><td><a href="#physical">&sect; link</a></td></tr>
+<tr><td>49</td><th scope="row"><a href="../sql/quality/checks.sql"><code>sql/quality/checks.sql</code></a></th><td>SQL</td><td>Twelve data quality checks.</td><td><a href="#cli">&sect; link</a></td></tr>
+<tr><td>50</td><th scope="row"><a href="../tests/test_cli.py"><code>tests/test_cli.py</code></a></th><td>Tests</td><td>Nine CLI tests.</td><td><a href="#tests">&sect; link</a></td></tr>
+<tr><td>51</td><th scope="row"><a href="../tests/test_project.py"><code>tests/test_project.py</code></a></th><td>Tests</td><td>Seventeen SQL and pipeline tests.</td><td><a href="#tests">&sect; link</a></td></tr>
+<tr><td>52</td><th scope="row"><a href="../tests/test_streaming.py"><code>tests/test_streaming.py</code></a></th><td>Tests</td><td>Twelve streaming tests.</td><td><a href="#tests">&sect; link</a></td></tr>
+<tr><td>53</td><th scope="row"><a href="../warehouse/__init__.py"><code>warehouse/__init__.py</code></a></th><td>Package</td><td>Package marker; importing it makes no AWS calls.</td><td><a href="#lambdas">&sect; link</a></td></tr>
+<tr><td>54</td><th scope="row"><a href="../warehouse/sample.py"><code>warehouse/sample.py</code></a></th><td>Package</td><td>Deterministic sample JSONL generator.</td><td><a href="#input-contract">&sect; link</a></td></tr>
+<tr><td>55</td><th scope="row"><a href="../warehouse/sql.py"><code>warehouse/sql.py</code></a></th><td>Package</td><td>Bootstrap loading and the statement splitter.</td><td><a href="#cli">&sect; link</a></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="glossary">
+<h2 id="glossary-h">29. Glossary</h2>
+<dl>
+<dt>Batch</dt><dd>One source object version loaded as a unit, identified by a deterministic batch ID.</dd>
+<dt>Ledger</dt><dd><code>etl.load_history</code>: the record that a batch committed, used to make retries no-ops.</dd>
+<dt>Data API</dt><dd>The asynchronous HTTPS interface used to run SQL without a database connection.</dd>
+<dt>Client token</dt><dd>Idempotency token for a Data API statement; a failed result can be cached under the same token.</dd>
+<dt>Dispatcher</dt><dd>The Lambda that turns S3 notifications into Step Functions executions.</dd>
+<dt>Worker</dt><dd>The Lambda that submits, polls and reports Data API statements.</dd>
+<dt>Partial batch failure</dt><dd>An SQS Lambda response listing only the failed messages for redelivery.</dd>
+<dt>DLQ</dt><dd>Dead-letter queue receiving messages after the maximum receive count.</dd>
+<dt>Type 1</dt><dd>Dimension update policy that overwrites attributes with the newest version.</dd>
+<dt>IRSA</dt><dd>IAM roles for service accounts, binding a Kubernetes identity to an IAM role.</dd>
+<dt>WLM</dt><dd>Workload management; queues and concurrency rules for Redshift queries.</dd>
+<dt>Tombstone</dt><dd>A Kafka record with a null value; unsupported here.</dd>
+<dt>Object Lock</dt><dd>S3 retention feature, opt-in here.</dd>
+<dt>Kustomize overlay</dt><dd>A layer that patches a base set of manifests.</dd>
+</dl>
+</section>
+
+<section id="sources">
+<h2 id="sources-h">30. Source documents</h2>
+<ul>
+<li><a href="../README.md">README.md</a></li>
+<li><a href="acceptance.md">docs/acceptance.md</a></li>
+<li><a href="containers-and-ci.md">docs/containers-and-ci.md</a></li>
+<li><a href="data-models.md">docs/data-models.md</a></li>
+<li><a href="operations.md">docs/operations.md</a></li>
+<li><a href="performance.md">docs/performance.md</a></li>
+<li><a href="streaming.md">docs/streaming.md</a></li>
+</ul>
+<p>Where this handbook and a source file differ, the source file wins.</p>
+</section>
+</main>
+</div>
+<footer><p>Project handbook &middot; self-contained, no scripts or external resources &middot; generated from the repository state at time of writing.</p></footer>
+</body>
+</html>

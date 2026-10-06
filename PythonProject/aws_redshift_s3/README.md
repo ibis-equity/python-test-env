@@ -6,6 +6,10 @@ models, analytical SQL, access roles, and operational/performance runbooks. It i
 an enterprise-oriented starting point, not a claim of production certification or
 measured throughput. No AWS resources are deployed by creating these files.
 
+For the complete architecture, module reference, data dictionary, and operating
+walkthroughs, open [the detailed HTML project handbook](docs/project-handbook.html)
+in a browser. It is self-contained, works offline, and includes print styling.
+
 ## Architecture
 
 ```mermaid
