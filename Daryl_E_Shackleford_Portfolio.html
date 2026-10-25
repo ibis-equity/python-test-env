@@ -2,368 +2,549 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Daryl E. Shackleford – Engineering Portfolio</title>
+  <title>Daryl E. Shackleford – Engineering & AI Portfolio</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta http-equiv="Pragma" content="no-cache" />
-  <meta http-equiv="Expires" content="0" />
-  <meta name="description" content="Portfolio of Daryl E. Shackleford — Principal DevOps Engineer, Cloud Architect, Data Engineer, and AI Platform Engineer." />
   <style>
     :root {
       --bg: #0b1020;
       --card: #141a33;
       --accent: #4fd1c5;
-      --accent-soft: #2c5282;
-      --text: #e2e8f0;
-      --muted: #a0aec0;
+      --accent-soft: #2c5364;
+      --text-main: #f7fafc;
+      --text-muted: #a0aec0;
       --border: #2d3748;
       --code-bg: #1a202c;
-      --font-main: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --font-mono: "JetBrains Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
+      --tag-bg: #2d3748;
+      --tag-text: #e2e8f0;
+      --shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.55);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
-      font-family: var(--font-main);
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: radial-gradient(circle at top, #1a365d 0, #0b1020 45%, #000 100%);
-      color: var(--text);
+      color: var(--text-main);
       line-height: 1.6;
-      padding: 2rem;
     }
 
     .page {
       max-width: 1100px;
       margin: 0 auto;
-      animation: fadeIn 1.2s ease;
+      padding: 40px 20px 60px;
     }
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    header {
+    .header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 1.5rem;
-      margin-bottom: 2rem;
-      padding-bottom: 1.5rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    header .identity { flex: 2; }
-
-    header h1 { font-size: 2.4rem; letter-spacing: 0.04em; }
-
-    header h2 {
-      font-size: 1.1rem;
-      font-weight: 500;
-      color: var(--muted);
-      margin-top: 0.4rem;
-    }
-
-    header .tagline {
-      margin-top: 0.8rem;
-      color: var(--accent);
-      font-weight: 500;
-    }
-
-    header .meta {
-      flex: 1.4;
-      min-width: 240px;
-      padding: 1rem 1.2rem;
-      border-radius: 0.75rem;
-      background: linear-gradient(135deg, rgba(79, 209, 197, 0.08), rgba(44, 82, 130, 0.35));
+      gap: 24px;
+      margin-bottom: 32px;
+      padding: 24px 28px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(79, 209, 197, 0.12), rgba(26, 32, 44, 0.9));
+      box-shadow: var(--shadow-soft);
       border: 1px solid rgba(79, 209, 197, 0.35);
-      font-size: 0.9rem;
     }
 
-    header .meta div { margin-bottom: 0.4rem; }
-    header .meta a { color: var(--accent); text-decoration: none; }
-
-    main {
-      display: grid;
-      grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.4fr);
-      gap: 1.5rem;
+    .header-main {
+      flex: 1 1 260px;
     }
 
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; }
+    .name {
+      font-size: 2.1rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
 
-    .card {
-      background: var(--card);
-      border-radius: 0.9rem;
-      border: 1px solid var(--border);
-      padding: 1.2rem 1.4rem;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      margin-bottom: 1.5rem;
-    }
-
-    .card h3 {
-      font-size: 1.1rem;
+    .title {
+      font-size: 1rem;
+      color: var(--accent);
+      margin-top: 6px;
+      font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.12em;
-      color: var(--muted);
-      margin-bottom: 0.9rem;
+    }
+
+    .contact {
+      margin-top: 12px;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .contact span {
+      display: inline-block;
+      margin-right: 14px;
+    }
+
+    .header-tags {
+      flex: 1 1 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+      justify-content: center;
     }
 
     .pill-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 0.4rem;
+      gap: 8px;
+      justify-content: flex-end;
     }
 
     .pill {
-      font-size: 0.8rem;
-      padding: 0.25rem 0.7rem;
+      padding: 6px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(160, 174, 192, 0.4);
-      color: var(--muted);
-      background: rgba(15, 23, 42, 0.9);
-      white-space: nowrap;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border: 1px solid rgba(226, 232, 240, 0.25);
+      color: var(--text-main);
+      background: rgba(15, 23, 42, 0.7);
     }
 
     .pill.accent {
-      border-color: rgba(79, 209, 197, 0.7);
+      border-color: var(--accent);
       color: var(--accent);
-      background: rgba(15, 118, 110, 0.25);
+    }
+
+    h2.section-title {
+      font-size: 1.2rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--text-muted);
+      margin: 32px 0 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.92);
+      border-radius: 16px;
+      padding: 18px 20px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .summary-text {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+    }
+
+    .columns-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
     }
 
     .subheading {
       font-size: 0.9rem;
       font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 0.4rem;
       text-transform: uppercase;
       letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
     }
 
-    ul { list-style: none; }
-    ul li { margin-bottom: 0.35rem; font-size: 0.9rem; }
-
-    ul li span.bullet {
-      display: inline-block;
-      width: 0.6rem;
-      height: 0.6rem;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      margin-right: 0.4rem;
-      vertical-align: middle;
+    ul {
+      list-style: none;
+      padding-left: 0;
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
     }
 
-    .code-block {
-      font-family: var(--font-mono);
+    ul li::before {
+      content: "• ";
+      color: var(--accent);
+      margin-right: 4px;
+    }
+
+    .experience-block {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(45, 55, 72, 0.7);
+    }
+
+    .experience-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    .role {
+      font-weight: 600;
+      font-size: 0.98rem;
+    }
+
+    .company {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .dates {
       font-size: 0.85rem;
-      background: var(--code-bg);
-      border-radius: 0.7rem;
-      border: 1px solid #2d3748;
-      padding: 0.9rem 1rem;
-      overflow-x: auto;
-      margin-top: 0.6rem;
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
-    footer {
-      margin-top: 2rem;
-      font-size: 0.8rem;
-      color: var(--muted);
+    .experience-tags {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .exp-tag {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(45, 55, 72, 0.9);
+      color: var(--text-muted);
+    }
+
+    .experience-block ul {
+      margin-top: 8px;
+    }
+
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      font-size: 0.9rem;
+    }
+
+    .skill-label {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .skill-value {
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .footer {
+      margin-top: 32px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
       text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .columns-3 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .skills-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .header-tags {
+        align-items: flex-start;
+      }
+      .pill-row {
+        justify-content: flex-start;
+      }
     }
   </style>
 </head>
-
 <body>
   <div class="page">
-    <header>
-      <div class="identity">
-        <h1>Daryl E. Shackleford</h1>
-        <h2>Principal DevOps Engineer · Cloud & Data Architect · AI Platform Engineer</h2>
-        <p class="tagline">
-          Building resilient lakehouse, AI, and cloud-native platforms—end‑to‑end from data to intelligent agents.
-        </p>
+    <!-- Header -->
+    <header class="header">
+      <div class="header-main">
+        <div class="name">Daryl E. Shackleford</div>
+        <div class="title">Data Engineering · Software Engineering · AI Platform Engineering</div>
+        <div class="contact">
+          <span>Charlotte, NC</span>
+          <span>Email: Daryl.Shackleford@ibis-equity.com</span>
+          <span>Phone: 704‑582‑1286</span>
+        </div>
       </div>
-
-      <div class="meta">
-        <div><span class="label">Location:</span> Charlotte, North Carolina, USA</div>
-        <div><span class="label">Focus:</span> Databricks · Lakehouse · Agentic AI · Cloud Architecture</div>
-        <div>
-          <span class="label">Contact:</span>
-          <a href="mailto:Daryl.Shackleford@ibis-equity.com">Daryl.Shackleford@ibis-equity.com</a>
+      <div class="header-tags">
+        <div class="pill-row">
+          <span class="pill accent">Databricks Certified Data Engineer Professional</span>
         </div>
-        <div>
-          <span class="label">GitHub:</span>
-          <a href="https://github.com/ibis-equity/">github.com/ibis-equity</a>
+        <div class="pill-row">
+          <span class="pill">AWS Certified AI Practitioner</span>
+          <span class="pill">AWS Certified Cloud Practitioner</span>
         </div>
-        <div>
-          <span class="label">LinkedIn:</span>
-          <a href="https://www.linkedin.com/in/daryl-shackleford-389ab3115/">linkedin.com/in/daryl-shackleford-389ab3115</a>
+        <div class="pill-row">
+          <span class="pill">Fortune 500 Enterprise</span>
+          <span class="pill">Regulated Environments</span>
         </div>
       </div>
     </header>
 
-    <main>
-      <!-- LEFT COLUMN -->
-      <div>
-        <section class="card">
-          <h3>Core roles</h3>
+    <!-- Summary & Specializations -->
+    <h2 class="section-title">Professional Summary</h2>
+    <div class="grid-2">
+      <section class="card">
+        <p class="summary-text">
+          Senior Data Engineer, Software Engineer, and AI Platform Architect with 20+ years of experience designing
+          cloud‑native data platforms, building enterprise AI systems, and leading engineering teams across Fortune 500
+          environments. Specialized in Databricks/Delta Lake pipelines, AWS‑based data architectures, PySpark ETL/ELT,
+          and full‑stack API development.
+        </p>
+        <p class="summary-text">
+          Expert in modern AI systems including Retrieval‑Augmented Generation (RAG), LLM fine‑tuning (SFT + RLHF),
+          agentic workflows, Langfuse‑driven observability, and Bedrock/OpenAI/Gemini model integration. A disciplined
+          practitioner of Test Driven Development (TDD), enforcing unit, integration, and contract tests as hard CI/CD
+          gates across data pipelines, APIs, and microservices. Known for translating complex architecture into business
+          value, mentoring engineers, and delivering production‑grade platforms from inception through deployment.
+        </p>
+      </section>
+      <section class="card">
+        <div class="subheading">Core Focus Areas</div>
+        <div class="tag-list">
+          <span class="tag">Cloud Data Platforms</span>
+          <span class="tag">Databricks / Delta Lake</span>
+          <span class="tag">PySpark ETL/ELT</span>
+          <span class="tag">RAG & LLM Systems</span>
+          <span class="tag">AI Agents & MCP</span>
+          <span class="tag">SageMaker & MLOps</span>
+          <span class="tag">Dynatrace & Splunk</span>
+          <span class="tag">TDD & CI/CD</span>
+        </div>
+      </section>
+    </div>
 
-          <div class="pill-row"><span class="pill accent">Software Engineer</span></div>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            Full‑stack and distributed systems engineer focused on clarity, performance, and maintainability.
-          </p>
+    <!-- Specializations -->
+    <h2 class="section-title">Core Specializations</h2>
+    <div class="columns-3">
+      <section class="card">
+        <div class="subheading">Data Engineering</div>
+        <ul>
+          <li>Databricks, Delta Lake, PySpark</li>
+          <li>AWS S3, Glue, Lambda, RDS, Redshift</li>
+          <li>ETL/ELT pipeline design, CDC ingestion</li>
+          <li>Data governance, lineage, RBAC, audit logging</li>
+          <li>Data quality frameworks, schema enforcement</li>
+          <li>Event‑driven architectures (SQS, Lambda)</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="subheading">Software Engineering</div>
+        <ul>
+          <li>Python, Java, C#/.NET, TypeScript</li>
+          <li>FastAPI, Spring Boot, ASP.NET Core</li>
+          <li>RESTful API design, microservices</li>
+          <li>CI/CD (Azure DevOps, GitHub Actions, Jenkins)</li>
+          <li>Docker, Kubernetes, Terraform</li>
+          <li>TDD, unit/integration/contract testing</li>
+        </ul>
+      </section>
+      <section class="card">
+        <div class="subheading">AI Platform Engineering</div>
+        <ul>
+          <li>RAG pipelines, vector search (OpenSearch, FAISS)</li>
+          <li>LLM fine‑tuning (SFT, RLHF, LoRA/QLoRA)</li>
+          <li>AI agents (OpenAI, Anthropic, Google Gen AI, Bedrock Agents)</li>
+          <li>SageMaker model hosting & MLOps</li>
+          <li>Langfuse observability, prompt versioning, evaluation</li>
+          <li>MCP servers, tool‑calling architectures</li>
+        </ul>
+      </section>
+    </div>
 
-          <div class="pill-row"><span class="pill accent">Data Engineer</span></div>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            Databricks, Delta Lake, Spark internals, and Azure ADF specialist building AI‑ready data ecosystems.
-          </p>
+    <!-- LLM Engineering -->
+    <h2 class="section-title">LLM Engineering & AI Systems</h2>
+    <section class="card">
+      <ul>
+        <li><strong>AI Agents & Orchestration:</strong> OpenAI Agents, Anthropic tool‑use workflows, Google Gen AI Agents, AWS Bedrock Agents, autonomous agent design, multi‑step reasoning pipelines, enterprise tool‑calling architectures.</li>
+        <li><strong>LLM APIs & Model Integration:</strong> OpenAI, Anthropic Claude, Google Gemini, AWS Bedrock, Hugging Face Inference, Vercel AI SDK; model routing, fallback strategies, latency‑optimized inference patterns.</li>
+        <li><strong>Model Training & Fine‑Tuning:</strong> SFT, RLHF, LoRA/QLoRA, prompt engineering, evaluation harnesses, domain‑specific alignment workflows.</li>
+        <li><strong>AI Model Hosting & MLOps:</strong> SageMaker training jobs, endpoints, model registry, GPU‑optimized inference, CI/CD for model promotion, automated evaluation pipelines.</li>
+        <li><strong>RAG & Vector Storage:</strong> AWS OpenSearch, S3 vector storage, FAISS‑style indexing, embedding pipelines, chunking strategies, metadata‑aware retrieval, hybrid search.</li>
+        <li><strong>LLM Observability & Governance:</strong> Langfuse tracing, prompt versioning, evaluation dashboards, cost/latency analytics, drift detection, production monitoring.</li>
+        <li><strong>MCP (Model Context Protocol):</strong> MCP servers, secure capability exposure, multi‑agent orchestration, enterprise integration patterns.</li>
+        <li><strong>AI Platform Engineering:</strong> FastAPI LLM gateways, OAuth2/JWT auth, RBAC, audit logging, encryption, multi‑tenant SaaS controls, enterprise safety guardrails.</li>
+      </ul>
+    </section>
 
-          <div class="pill-row"><span class="pill accent">Cloud Architect</span></div>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            AWS & Azure architect designing secure, scalable, multi‑cloud platforms.
-          </p>
-
-          <div class="pill-row"><span class="pill">DevOps / Platform Engineer</span></div>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            CI/CD, Kubernetes, IaC, and automation engineer focused on reliability and developer experience.
-          </p>
-
-          <div class="pill-row"><span class="pill">AI / ML Systems Engineer</span></div>
-          <p style="color: var(--muted); font-size: 0.9rem;">
-            Agentic AI, RAG, MCP, and enterprise AI platform designer.
-          </p>
-        </section>
-
-        <section class="card">
-          <h3>Technical stack</h3>
-
-          <div class="subheading">Languages</div>
-          <ul>
-            <li><span class="bullet"></span>Python (Advanced)</li>
-            <li><span class="bullet"></span>PySpark (Advanced)</li>
-            <li><span class="bullet"></span>Java (Advanced)</li>
-            <li><span class="bullet"></span>TypeScript / JavaScript (Advanced)</li>
-            <li><span class="bullet"></span>SQL / MySQL (Advanced)</li>
-          </ul>
-
-          <div class="subheading">Full‑Stack Development</div>
-          <ul>
-            <li><span class="bullet"></span>React / Next.js</li>
-            <li><span class="bullet"></span>Node.js / Express</li>
-            <li><span class="bullet"></span>REST & GraphQL API design</li>
-          </ul>
-
-          <div class="subheading">Data & Analytics</div>
-          <ul>
-            <li><span class="bullet"></span>Databricks Lakehouse & Delta Lake</li>
-            <li><span class="bullet"></span>Apache Spark internals & performance tuning</li>
-            <li><span class="bullet"></span>Azure Data Factory (ADF)</li>
-            <li><span class="bullet"></span>dbt, ETL/ELT pipelines</li>
-            <li><span class="bullet"></span>Airflow orchestration</li>
-            <li><span class="bullet"></span>RAG pipelines & vector stores</li>
-          </ul>
-
-          <div class="subheading">Cloud & Infrastructure</div>
-          <ul>
-            <li><span class="bullet"></span>AWS (S3, compute, networking)</li>
-            <li><span class="bullet"></span>Azure (ADF, storage, compute)</li>
-            <li><span class="bullet"></span>Kubernetes (design & operations)</li>
-            <li><span class="bullet"></span>Terraform (IaC)</li>
-            <li><span class="bullet"></span>CI/CD (GitHub Actions, GitLab CI)</li>
-          </ul>
-
-          <div class="subheading">AI & Agentic Systems</div>
-          <ul>
-            <li><span class="bullet"></span>Agentic AI architectures</li>
-            <li><span class="bullet"></span>MCP (Model Context Protocol)</li>
-            <li><span class="bullet"></span>Retrieval‑augmented generation (RAG)</li>
-            <li><span class="bullet"></span>Prompt‑driven workflows</li>
-            <li><span class="bullet"></span>Enterprise AI platform design</li>
-          </ul>
-
-          <div class="code-block">
-            // tech‑stack snapshot<br />
-            const stack = {<br />
-            &nbsp;&nbsp;languages: ['Python','PySpark','Java','TypeScript','SQL'],<br />
-            &nbsp;&nbsp;fullstack: ['React','Next.js','Node.js','GraphQL'],<br />
-            &nbsp;&nbsp;dataPlatform: ['Databricks','Delta Lake','Apache Spark','Azure ADF'],<br />
-            &nbsp;&nbsp;cloud: ['AWS','Azure'],<br />
-            &nbsp;&nbsp;infra: ['Kubernetes','Terraform','GitHub Actions','GitLab CI'],<br />
-            &nbsp;&nbsp;ai: ['Agentic AI','RAG','MCP','Vector Stores']<br />
-            };
+    <!-- Experience -->
+    <h2 class="section-title">Professional Experience</h2>
+    <section class="card">
+      <!-- Ibis Equity -->
+      <div class="experience-block">
+        <div class="experience-header">
+          <div>
+            <div class="role">Founder / Lead Software Engineer / AI Platform Architect</div>
+            <div class="company">Ibis Equity AI Platform · Remote</div>
           </div>
-        </section>
-
-        <section class="card">
-          <h3>Engineering focus</h3>
-          <ul>
-            <li><span class="bullet"></span>High‑throughput lakehouse architectures with Delta Lake & Databricks</li>
-            <li><span class="bullet"></span>Robust ETL/ELT pipelines with Spark, ADF, dbt, Airflow</li>
-            <li><span class="bullet"></span>Agentic AI systems & RAG pipelines</li>
-            <li><span class="bullet"></span>CI/CD, observability, platform reliability</li>
-          </ul>
-        </section>
-
-        <section class="card">
-          <h3>Role narratives</h3>
-
-          <h4 style="color: var(--accent); margin-top: 1rem;">Software Engineer</h4>
-          <p style="font-size: 0.9rem;">
-            I engineer end‑to‑end systems that balance clarity, performance, and long‑term maintainability. My work spans full‑stack development—building intuitive, reliable interfaces and APIs—as well as backend distributed systems capable of supporting enterprise‑scale workloads. I focus on clean architecture, strong domain modeling, and patterns that ensure systems remain adaptable as business needs evolve.
-          </p>
-
-          <h4 style="color: var(--accent); margin-top: 1rem;">Data Engineer</h4>
-          <p style="font-size: 0.9rem;">
-            I architect high‑throughput, AI‑ready data platforms using Databricks, Delta Lake, Apache Spark internals, and Azure Data Factory. My work includes ingestion frameworks, ELT/ETL pipelines, governance layers, and performance‑optimized transformations that support analytics, machine learning, and intelligent agent systems.
-          </p>
-
-          <h4 style="color: var(--accent); margin-top: 1rem;">Cloud Architect</h4>
-          <p style="font-size: 0.9rem;">
-            I design secure, scalable, cloud‑native architectures across AWS and Azure, with a focus on distributed compute, storage optimization, and platform reliability. My approach blends infrastructure‑as‑code, automated governance, and multi‑cloud patterns that support both analytics and AI workloads.
-          </p>
-
-          <h4 style="color: var(--accent); margin-top: 1rem;">DevOps / Platform Engineer</h4>
-          <p style="font-size: 0.9rem;">
-            I build and maintain the automation, CI/CD pipelines, and Kubernetes platforms that accelerate delivery and ensure operational excellence. My work includes Terraform‑driven infrastructure, GitOps workflows, automated testing frameworks, and observability stacks that provide deep visibility into system health.
-          </p>
-
-          <h4 style="color: var(--accent); margin-top: 1rem;">AI / ML Systems Engineer</h4>
-          <p style="font-size: 0.9rem;">
-            I design and implement agentic AI systems, retrieval‑augmented generation pipelines, and enterprise AI platforms that connect LLMs to real‑world data and tools. My work includes vector store design, retrieval optimization, orchestration patterns, and safe‑execution frameworks that ensure AI systems behave predictably and responsibly.
-          </p>
-        </section>
+          <div class="dates">2026 – Present</div>
+        </div>
+        <div class="experience-tags">
+          <span class="exp-tag">Angular 21</span>
+          <span class="exp-tag">FastAPI</span>
+          <span class="exp-tag">AWS OpenSearch</span>
+          <span class="exp-tag">AWS Bedrock</span>
+          <span class="exp-tag">RAG</span>
+          <span class="exp-tag">Dynatrace</span>
+          <span class="exp-tag">Splunk</span>
+        </div>
+        <ul>
+          <li>Built the Ibis Equity AI Platform end‑to‑end: Angular 21 frontend, FastAPI backend, AWS OpenSearch vector store, AWS Bedrock LLM integration.</li>
+          <li>Designed multi‑source RAG architecture enabling semantic search and agentic workflows over financial document corpora.</li>
+          <li>Engineered embedding pipelines and optimized OpenSearch indexing achieving sub‑200ms retrieval latency at scale.</li>
+          <li>Developed PyTorch NLP models for classification and entity extraction integrated into the inference layer.</li>
+          <li>Implemented OAuth2/JWT auth, encryption, RBAC, and multi‑tenant SaaS security controls.</li>
+          <li>Enforced TDD across frontend and backend with pytest, Jasmine/Karma, and contract tests; required 88%+ coverage as CI gates.</li>
+          <li>Instrumented full‑stack observability using Dynatrace and Splunk for APM, logs, and usage analytics.</li>
+        </ul>
       </div>
 
-      <!-- RIGHT COLUMN -->
-      <div>
-        <section class="card">
-          <h3>Certifications</h3>
-          <ul>
-            <li><span class="bullet"></span><strong>AWS Certified AI Practitioner</strong></li>
-            <li><span class="bullet"></span><strong>AWS Certified Cloud Practitioner</strong></li>
-          </ul>
-        </section>
-
-        <section class="card">
-          <h3>Profile summary</h3>
-          <p style="font-size: 0.9rem;">
-            Principal‑level engineer with deep experience across software engineering, data engineering, and cloud platform
-            design. Comfortable operating at the intersection of Databricks, Spark internals, Delta Lake, and modern AI
-            architectures—translating complex requirements into resilient, observable systems that teams can build on.
-          </p>
-        </section>
+      <!-- Duke Energy -->
+      <div class="experience-block">
+        <div class="experience-header">
+          <div>
+            <div class="role">Senior Software Engineer / Data Engineer</div>
+            <div class="company">Duke Energy · Charlotte, NC</div>
+          </div>
+          <div class="dates">2015 – 2026</div>
+        </div>
+        <div class="experience-tags">
+          <span class="exp-tag">AWS S3 / Glue / Lambda</span>
+          <span class="exp-tag">Redshift</span>
+          <span class="exp-tag">Event‑Driven</span>
+          <span class="exp-tag">REST APIs</span>
+          <span class="exp-tag">TDD</span>
+          <span class="exp-tag">Dynatrace</span>
+          <span class="exp-tag">Splunk</span>
+        </div>
+        <ul>
+          <li>Led AWS cloud migration initiatives, re‑platforming legacy systems to S3, Glue, Lambda, RDS, and Redshift.</li>
+          <li>Engineered AWS‑native ETL/ELT pipelines using Glue/Spark processing millions of records daily.</li>
+          <li>Built event‑driven architectures using Lambda + SQS for near‑real‑time operational data processing.</li>
+          <li>Developed Python/Java APIs exposing curated data assets to analytics teams and operational dashboards.</li>
+          <li>Standardized TDD with pytest/JUnit enforced as CI gates; maintained &gt;90% coverage across pipelines and APIs.</li>
+          <li>Deployed Dynatrace OneAgent, ActiveGate, and Synthetic Monitoring across the AWS estate; reduced MTTR by ~40%.</li>
+          <li>Architected Splunk ingestion pipelines and dashboards correlating APM traces with log streams for enriched incident timelines.</li>
+        </ul>
       </div>
-    </main>
 
-    <footer>
-      &copy; <span id="year"></span> Daryl E. Shackleford · Portfolio
-    </footer>
+      <!-- Accenture / Duke -->
+      <div class="experience-block">
+        <div class="experience-header">
+          <div>
+            <div class="role">Senior IT Consultant / System Analyst / Lead Programmer</div>
+            <div class="company">Accenture – Client: Duke Energy · Charlotte, NC</div>
+          </div>
+          <div class="dates">2009 – 2015</div>
+        </div>
+        <div class="experience-tags">
+          <span class="exp-tag">Databricks</span>
+          <span class="exp-tag">Delta Lake</span>
+          <span class="exp-tag">PySpark</span>
+          <span class="exp-tag">AWS Bedrock</span>
+          <span class="exp-tag">LangChain</span>
+          <span class="exp-tag">PyTorch</span>
+          <span class="exp-tag">Dynatrace</span>
+          <span class="exp-tag">Splunk</span>
+        </div>
+        <ul>
+          <li>Architected a cloud‑native Databricks/Delta Lake CDC platform enabling real‑time ingestion across utility systems.</li>
+          <li>Built PySpark ETL/ELT pipelines with data quality rules, lineage tracking, and schema governance.</li>
+          <li>Integrated AWS Bedrock and LangChain to build a RAG knowledge retrieval system reducing analyst resolution time by ~40%.</li>
+          <li>Deployed PyTorch ML models for anomaly detection integrated into FastAPI microservices.</li>
+          <li>Established enterprise data governance frameworks including RBAC, audit logging, cataloging, and lineage.</li>
+          <li>Led CI/CD, IaC (Terraform), environment promotion workflows, and incident response SLAs.</li>
+          <li>Instituted TDD discipline with pytest/JUnit and enforced 85% coverage as CI gates.</li>
+          <li>Deployed Dynatrace and Splunk for full‑stack observability, reducing mean time to detect critical issues by over 50%.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Skills -->
+    <h2 class="section-title">Technical Skills</h2>
+    <section class="card">
+      <div class="skills-grid">
+        <div>
+          <div class="skill-label">Languages</div>
+          <div class="skill-value">Python, Java, C#/.NET, SQL, TypeScript, PySpark</div>
+        </div>
+        <div>
+          <div class="skill-label">AI / ML</div>
+          <div class="skill-value">PyTorch, LangChain, AWS Bedrock, Hugging Face, Scikit‑learn</div>
+        </div>
+        <div>
+          <div class="skill-label">Data Platforms</div>
+          <div class="skill-value">Databricks, Delta Lake, Apache Spark, Kafka, dbt</div>
+        </div>
+        <div>
+          <div class="skill-label">Cloud</div>
+          <div class="skill-value">AWS (Bedrock, OpenSearch, Lambda, S3, Glue, RDS, Redshift, SQS), Azure (ADF, Synapse, DevOps)</div>
+        </div>
+        <div>
+          <div class="skill-label">DevOps / SRE</div>
+          <div class="skill-value">Docker, Kubernetes, Terraform, CI/CD (Azure DevOps, GitHub Actions, Jenkins)</div>
+        </div>
+        <div>
+          <div class="skill-label">Observability</div>
+          <div class="skill-value">Dynatrace (OneAgent, ActiveGate, APM, RUM, Synthetic), Splunk (SPL, Indexes, Dashboards, Forwarders)</div>
+        </div>
+        <div>
+          <div class="skill-label">Testing</div>
+          <div class="skill-value">pytest, JUnit, Jasmine/Karma, unittest, contract testing, TDD</div>
+        </div>
+        <div>
+          <div class="skill-label">Frontend</div>
+          <div class="skill-value">Angular 21, RxJS, TypeScript</div>
+        </div>
+        <div>
+          <div class="skill-label">Frameworks</div>
+          <div class="skill-value">FastAPI, Uvicorn, Spring Boot, ASP.NET Core</div>
+        </div>
+        <div>
+          <div class="skill-label">Governance</div>
+          <div class="skill-value">Delta schema enforcement, data lineage, RBAC, audit logging, cataloging, data quality</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Education & Certifications -->
+    <h2 class="section-title">Education & Certifications</h2>
+    <section class="card">
+      <p><strong>Bachelor of Science in Economics</strong><br />Virginia State University</p>
+      <p>Complemented by 20+ years of progressive experience in software engineering, data engineering, and cloud platform architecture.</p>
+      <ul>
+        <li>Databricks Certified Data Engineer Professional</li>
+        <li>AWS Certified AI Practitioner</li>
+        <li>AWS Certified Cloud Practitioner</li>
+      </ul>
+    </section>
+
+    <div class="footer">
+      Built as a portfolio view of Daryl E. Shackleford’s Data Engineering, Software Engineering, and AI Platform Engineering work.
+    </div>
   </div>
-
-  <script>
-    document.getElementById("year").textContent = new Date().getFullYear();
-  </script>
 </body>
 </html>
