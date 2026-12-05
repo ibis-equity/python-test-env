@@ -1,0 +1,43 @@
+// Run in Power BI Desktop DAX query view after loading the 500-entry sample.
+// Run without report filters. Expected Revenue=52520, Orders=499, Units=1492,
+// Customers=50, AOV=105.250501, UnitsPerOrder=2.989980, RevenuePerUnit=35.201072.
+EVALUATE
+ROW(
+    "Revenue", [Revenue],
+    "Orders", [Orders],
+    "Units", [Units],
+    "Customers", [Customers],
+    "AOV", [Average Order Value],
+    "UnitsPerOrder", [Units per Order],
+    "RevenuePerUnit", [Revenue per Unit]
+)
+
+// EAST: Revenue=25385, Orders=250, Units=749, AOV=101.54, Share=0.483340, Rank=2.
+// WEST: Revenue=27135, Orders=249, Units=743, AOV=108.975904, Share=0.516660, Rank=1.
+EVALUATE
+SUMMARIZECOLUMNS(
+    'Region'[Region],
+    "Revenue", [Revenue],
+    "Orders", [Orders],
+    "Units", [Units],
+    "AOV", [Average Order Value],
+    "Share", [Revenue Share of Selected Regions],
+    "Rank", [Region Revenue Rank]
+)
+ORDER BY 'Region'[Region]
+
+// November 2, 2026: revenue=27960, MTD=52520, YTD=52520.
+// Missing October/2025 baseline: PreviousMonth, PreviousYear, MoM, YoY are BLANK.
+EVALUATE
+CALCULATETABLE(
+    ROW(
+        "Revenue", [Revenue],
+        "MTD", [Revenue MTD],
+        "YTD", [Revenue YTD],
+        "PreviousMonth", [Revenue Previous Month],
+        "PreviousYear", [Revenue Previous Year],
+        "MoM", [Revenue MoM %],
+        "YoY", [Revenue YoY %]
+    ),
+    'Calendar'[Date] = DATE(2026, 11, 2)
+)
