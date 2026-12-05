@@ -15,6 +15,12 @@ For a complete explanation of every component, configuration reference,
 step-by-step setup/deployment, operations, and troubleshooting, see
 [PROJECT_GUIDE.md](PROJECT_GUIDE.md).
 
+For annotated, line-by-line explanations of the Python package modules, see
+[docs/modules/README.md](docs/modules/README.md).
+
+For ready-to-send chat examples and optional expected sample results, see
+[docs/endpoint-prompts.md](docs/endpoint-prompts.md).
+
 ## Architecture
 
 ```text
